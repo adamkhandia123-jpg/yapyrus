@@ -1,0 +1,88 @@
+# Builds the Windows version and tries it on a real Windows desktop.
+# A tag such as windows-1.0 also adds the installer to the v1.0 release, but only if every check passes.
+name: Windows
+on:
+  push:
+    branches: [windows]
+    tags: ["windows-*"]
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+permissions:
+  contents: write # to leave the pictures and results on a branch called windows-results
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/cache@v4
+        with: { path: windows/speech, key: "speech-${{ hashFiles('windows/speech.sha256') }}" }
+      - name: Test the logic
+        run: dotnet test windows/Tests -c Release
+      - name: Build the app and installer
+        run: ./windows/build.ps1 -Installer
+      - name: Try it for real
+        if: always()
+        timeout-minutes: 8
+        run: |
+          dotnet build windows/Checks -c Release -o checks
+          ./checks/Checks.exe results windows/speech
+      - name: Install it and open it
+        if: always()
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          $log = "results/install.txt"
+          # Not -Wait: that would also wait for Yapyrus, which the installer opens and which stays open.
+          (Start-Process windows/out/Yapyrus-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -PassThru).WaitForExit(180000) | Out-Null
+          Start-Sleep 3
+          "opened by the installer: $([bool](Get-Process Yapyrus -ErrorAction SilentlyContinue))" | Tee-Object results/install.txt
+          $exe = "$env:LOCALAPPDATA\Programs\Yapyrus\Yapyrus.exe"
+          "installed: $(Test-Path $exe)" | Tee-Object $log -Append
+          "installer size: $([math]::Round((Get-Item windows/out/Yapyrus-Setup.exe).Length / 1MB)) MB" | Tee-Object $log -Append
+          Get-Process Yapyrus -ErrorAction SilentlyContinue | Stop-Process -Force
+          $t = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process $exe -PassThru
+          while (-not $p.MainWindowHandle -and $t.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 50; $p.Refresh() }
+          "window after: $([math]::Round($t.Elapsed.TotalSeconds, 2))s" | Tee-Object $log -Append
+          Start-Sleep 4
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$PWD/results/11-installed.png")
+          $second = Start-Process $exe -PassThru; Start-Sleep 3
+          "second copy closed itself: $($second.HasExited)" | Tee-Object $log -Append
+          Stop-Process -Name Yapyrus -Force; Start-Sleep 1
+          Start-Process "$env:LOCALAPPDATA\Programs\Yapyrus\unins000.exe" '/VERYSILENT'; Start-Sleep 12
+          "uninstalled: $(-not (Test-Path $exe))" | Tee-Object $log -Append
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/windows-')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -q "ALL PASSED" results/results.txt
+          release="v${GITHUB_REF_NAME#windows-}"
+          gh release upload "$release" windows/out/Yapyrus-Setup.exe --clobber
+          {
+            gh release view "$release" --json body -q .body | sed '/^## Windows/,$d'
+            echo "## Windows"
+            echo
+            echo "1. Download **Yapyrus-Setup.exe** below and open it."
+            echo "2. Windows may say it protected your PC, because the app isn't signed. Click **More info**, then **Run anyway**."
+            echo "3. The welcome checks your microphone and lets you try it. Tap right Ctrl to talk."
+            echo
+            echo "Needs 64-bit Windows 10 or 11 and 8 GB of memory. Read [what's different from the Mac version](https://github.com/$GITHUB_REPOSITORY/blob/main/windows/README.md#whats-different-from-the-mac-version)."
+            echo
+            echo "SHA-256 of Yapyrus-Setup.exe: \`$(sha256sum windows/out/Yapyrus-Setup.exe | cut -d' ' -f1)\`"
+          } > notes.md
+          gh release edit "$release" --notes-file notes.md
+      - name: Keep the results
+        if: always()
+        shell: bash
+        run: |
+          cd results && rm -f *.wav *.mp3 *.m4a && git init -q -b windows-results . && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Results for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" windows-results

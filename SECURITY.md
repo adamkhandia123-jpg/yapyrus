@@ -65,12 +65,29 @@ lsof -nP -i -a -c Yapyrus
 grep -rnE "URLSession|URLRequest|socket\(|http" Sources
 ```
 
+## On Windows
+
+The Windows version works differently, and you should know how:
+
+- **There's no sandbox.** Windows doesn't offer an app like this a way to lock itself out of your files or the internet. Yapyrus doesn't open either, but it's the code that promises that, not Windows.
+- **It can see every key you press.** Windows can only show an app all keys or none. [Keyboard.cs](windows/App/System/Keyboard.cs) looks for its own key, Enter and Esc, and uses the rest only to tell a shortcut from a tap. Nothing typed is stored, logged or passed on.
+- **It borrows your clipboard.** To paste, it puts your words there for a moment, then puts back what you had. It asks Windows to leave them out of clipboard history.
+- **It only uses the network to reach LM Studio or Ollama on your own PC**, in [Assistant.cs](windows/Core/Assistant.cs). The Privacy page counts its connections to other computers as Windows sees them, which should always be 0.
+- **It never runs as an administrator**, and doesn't ask to.
+
+| Read this | To see |
+|---|---|
+| [Keyboard.cs](windows/App/System/Keyboard.cs) | Which keys it looks at |
+| [Sound.cs](windows/App/System/Sound.cs) | That sound stays in memory |
+| [Paster.cs](windows/App/System/Paster.cs) | How it pastes, and restores your clipboard |
+| [Store.cs](windows/Core/Store.cs) | Everything it saves, in `%LOCALAPPDATA%\Yapyrus` |
+
 ## Ask an AI to check
 
 Paste this into Claude Code or another coding agent:
 
 ```text
-Review https://github.com/adamkhandia123-jpg/yapyrus as a sceptical security reviewer. Read all of Sources/, install.sh, build.sh and Package.swift.
+Review https://github.com/adamkhandia123-jpg/yapyrus as a sceptical security reviewer. Read all of Sources/, install.sh, build.sh and Package.swift. If I use Windows, read all of windows/ instead.
 Answer in plain English:
 1. Could it send my voice, words, keystrokes or files anywhere? Check the sandbox rules, and anything that gets around them.
 2. Does it record or log keys outside a dictation?

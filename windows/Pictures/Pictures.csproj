@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws every screen to a picture without opening a window. Give it a folder to put them in. -->
+  <PropertyGroup><OutputType>Exe</OutputType><RootNamespace>Yapyrus.Pictures</RootNamespace><NoWarn>$(NoWarn);CA1416</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.2" />
+    <ProjectReference Include="../App/App.csproj" />
+  </ItemGroup>
+</Project>

@@ -53,6 +53,10 @@ You need a Mac with Apple silicon and macOS 14 or later. Rewriting and answers w
 
 That's the fiddly part over. Yapyrus shows you the two switches it needs, points to them on screen, and you're talking.
 
+### On Windows
+
+There's a [Windows version](windows/README.md) too, without the parts only a Mac can do.
+
 ### Or build it yourself
 
 This needs Xcode 26 or later and about 3 GB of free space. macOS shows no warning, because the app is made on your Mac.
