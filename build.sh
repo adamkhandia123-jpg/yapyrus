@@ -7,6 +7,8 @@ APP=.build/Yapyrus.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Resources/Yapyrus.icns "$APP/Contents/Resources/"
 cp .build/release/Yapyrus "$APP/Contents/MacOS/Yapyrus"
+# Debugging notes hold the path of the folder it was built in, which includes your username.
+strip -S "$APP/Contents/MacOS/Yapyrus"
 # The exact code this copy is built from, if nothing has been changed since it was saved.
 COMMIT=main
 if [ -z "$(git status --porcelain 2>/dev/null)" ]; then COMMIT=$(git rev-parse HEAD 2>/dev/null || echo main); fi
