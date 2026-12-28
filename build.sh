@@ -1,20 +1,23 @@
 #!/bin/bash
-# Builds Murmur and installs it in Applications. Quit Murmur first. New here? Use install.sh instead.
+# Builds Yapyrus and installs it in Applications. Quit Yapyrus first. New here? Use install.sh instead.
 set -euo pipefail
 cd "$(dirname "$0")"
 swift build -c release
-APP=.build/Murmur.app
+APP=.build/Yapyrus.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp Resources/Murmur.icns "$APP/Contents/Resources/"
-cp .build/release/Murmur "$APP/Contents/MacOS/Murmur"
-cat > "$APP/Contents/Info.plist" <<'P'
+cp Resources/Yapyrus.icns "$APP/Contents/Resources/"
+cp .build/release/Yapyrus "$APP/Contents/MacOS/Yapyrus"
+# The exact code this copy is built from, if nothing has been changed since it was saved.
+COMMIT=main
+if [ -z "$(git status --porcelain 2>/dev/null)" ]; then COMMIT=$(git rev-parse HEAD 2>/dev/null || echo main); fi
+cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>local.murmur.app</string>
-<key>CFBundleName</key><string>Murmur</string>
-<key>CFBundleExecutable</key><string>Murmur</string>
-<key>CFBundleIconFile</key><string>Murmur</string>
+<key>CFBundleIdentifier</key><string>local.yapyrus.app</string>
+<key>CFBundleName</key><string>Yapyrus</string>
+<key>CFBundleExecutable</key><string>Yapyrus</string>
+<key>CFBundleIconFile</key><string>Yapyrus</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>CFBundleVersion</key><string>1</string>
@@ -26,22 +29,26 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>LSItemContentTypes</key><array><string>public.audio</string><string>public.movie</string></array>
 </dict></array>
 <key>LSUIElement</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Murmur listens only while you dictate, and turns your speech into text on this Mac.</string>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Yapyrus reads today's events for your spoken update. They stay on this Mac.</string>
+<key>NSRemindersFullAccessUsageDescription</key><string>Yapyrus reads what's due today for your spoken update. It stays on this Mac.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+$([ "$COMMIT" = main ] || echo "<key>YapyrusCommit</key><string>$COMMIT</string>")
+<key>NSMicrophoneUsageDescription</key><string>Yapyrus listens only while you dictate, and turns your speech into text on this Mac.</string>
 </dict></plist>
 P
 cp THIRD-PARTY.md LICENSE "$APP/Contents/Resources/"
-# The hardened runtime stops other programs loading code into Murmur to borrow its permissions.
-sign() { codesign --force --options runtime --entitlements Resources/Murmur.entitlements -s "$1" "$APP"; }
+# The hardened runtime stops other programs loading code into Yapyrus to borrow its permissions.
+sign() { codesign --force --options runtime --entitlements Resources/Yapyrus.entitlements -s "$1" "$APP"; }
 
 if [ "${1:-}" = --download ]; then
     # Makes the ready-to-use download, with the speech model inside. Signed without a personal identity.
-    cp -Rc "$HOME/Library/Application Support/Murmur/parakeet-v2" "$APP/Contents/Resources/"
+    cp -Rc "$HOME/Library/Application Support/Yapyrus/parakeet-v2" "$APP/Contents/Resources/"
     sign -
-    rm -rf .build/disk .build/Murmur.dmg && mkdir .build/disk
+    rm -rf .build/disk .build/Yapyrus.dmg && mkdir .build/disk
     mv "$APP" .build/disk/ && ln -s /Applications .build/disk/Applications
-    hdiutil create -quiet -volname Murmur -srcfolder .build/disk -format UDZO .build/Murmur.dmg
+    hdiutil create -quiet -volname Yapyrus -srcfolder .build/disk -format UDZO .build/Yapyrus.dmg
     rm -rf .build/disk
-    echo ".build/Murmur.dmg is ready."
+    echo ".build/Yapyrus.dmg is ready."
     exit
 fi
 
@@ -49,6 +56,6 @@ fi
 IDENTITY=$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')
 sign "${IDENTITY:--}"
 # Keep a single copy, so macOS permissions always point at the installed app.
-rm -rf /Applications/Murmur.app
-ditto "$APP" /Applications/Murmur.app
+rm -rf /Applications/Yapyrus.app
+ditto "$APP" /Applications/Yapyrus.app
 rm -rf "$APP"

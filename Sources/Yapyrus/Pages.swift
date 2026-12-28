@@ -1,0 +1,195 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct PageTitle: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.system(size: 40, weight: .light))
+            Text(detail).font(.system(size: 14)).foregroundStyle(Theme.quiet).frame(maxWidth: 520, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, 10)
+        .entrance(0)
+    }
+}
+
+struct WordsPage: View {
+    let words: Words
+    @State private var say = ""
+    @State private var type = ""
+
+    var body: some View {
+        VStack(spacing: 14) {
+            PageTitle(title: "Words", detail: "Teach Yapyrus names it gets wrong, or say a short phrase to type something longer.")
+            Tile(title: "Add") {
+                HStack(alignment: .bottom, spacing: 12) {
+                    field("When I say", "my address", $say)
+                    Image(systemName: "arrow.right").foregroundStyle(Theme.quiet).padding(.bottom, 9)
+                    field("Type", "12 Example Street, London", $type)
+                    Button("Add", action: add).buttonStyle(PillButton(prominent: true)).padding(.bottom, 3)
+                        .disabled(say.isEmpty || type.isEmpty)
+                }
+            }
+            Tile(title: "Your words") {
+                if words.entries.isEmpty { Caption("Nothing added yet.") }
+                VStack(spacing: 0) {
+                    ForEach(words.entries) { entry in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(entry.say).fontWeight(.medium).frame(width: 220, alignment: .leading)
+                            Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                            Text(entry.type).lineLimit(3)
+                            Spacer()
+                            Button("Remove") { words.remove(entry) }.buttonStyle(PillButton())
+                        }
+                        .font(.system(size: 14))
+                        .padding(.vertical, 8)
+                        .transition(.opacity)
+                    }
+                }
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: words.entries)
+    }
+
+    private func field(_ label: String, _ example: String, _ text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Caption(label)
+            TextField("", text: text, prompt: Text(example).foregroundStyle(.white.opacity(0.5)))
+                .textFieldStyle(.plain).font(.system(size: 14))
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(.white.opacity(0.07), in: .rect(cornerRadius: 12))
+                .accessibilityLabel(label)
+                .onSubmit(add)
+        }
+    }
+
+    private func add() {
+        guard !say.isEmpty, !type.isEmpty else { return }
+        words.add(say: say, type: type)
+        say = ""
+        type = ""
+    }
+}
+
+struct FilesPage: View {
+    let files: FileTranscriber
+    let notes: Notes
+    @State private var choosing = false
+    @State private var hovering = false
+    @State private var copied = false
+    @State private var saved = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            PageTitle(title: "Files", detail: "Turn a recording or video into text. Yapyrus can only read the file you pick, and nothing leaves your Mac.")
+            switch files.state {
+            case .idle: drop(message: nil)
+            case .failed(let problem): drop(message: problem)
+            case .working(let name, let fraction):
+                Tile(title: "Listening") {
+                    Text(name).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                    DotProgress(fraction: fraction)
+                    HStack {
+                        Caption("Long recordings can take a minute or two.")
+                        Spacer()
+                        Button("Cancel") { files.reset() }.buttonStyle(PillButton())
+                    }
+                }
+            case .done(let name, let text):
+                Tile(title: name) {
+                    Text(text).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        Button(copied ? "Copied" : "Copy") { Paster.copy(text); copied = true }
+                        Button(saved ? "Saved" : "Save as note") { notes.add(text); saved = true }.disabled(saved)
+                        Spacer()
+                        Button("Another file") { files.reset() }
+                    }
+                    .buttonStyle(PillButton())
+                }
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: files.state)
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.audio, .movie]) { result in
+            if case .success(let url) = result { start(url) }
+        }
+    }
+
+    private func start(_ url: URL) {
+        copied = false
+        saved = false
+        files.start(url)
+    }
+
+    private func drop(message: String?) -> some View {
+        VStack(spacing: 18) {
+            DotWave(lively: hovering).frame(width: 300, height: 84)
+            Text(hovering ? "Let go to start" : "Drop a file here").font(.system(size: 22, weight: .light))
+            if let message { Text(message).font(.system(size: 13)).multilineTextAlignment(.center) }
+            Button("Choose a file") { choosing = true }.buttonStyle(PillButton(prominent: true))
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, minHeight: 330)
+        .background(hovering ? Theme.red : Theme.tile, in: .rect(cornerRadius: 26, style: .continuous))
+        .scaleEffect(hovering ? 1.015 : 1)
+        .contentShape(.rect)
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first, url.isFileURL else { return false }
+            start(url)
+            return true
+        } isTargeted: { hovering = $0 }
+        .animation(.spring(response: 0.35, dampingFraction: 0.65), value: hovering)
+        .entrance(1)
+    }
+}
+
+/// Columns of dots that swell when a file is held over them.
+private struct DotWave: View, Animatable {
+    var strength: Double
+    init(lively: Bool) { strength = lively ? 1 : 0.42 }
+    var animatableData: Double {
+        get { strength }
+        set { strength = newValue }
+    }
+
+    var body: some View {
+        Canvas { canvas, size in
+            let columns = 25, rows = 7
+            let pitch = size.width / CGFloat(columns)
+            for x in 0..<columns {
+                let shape = 0.35 + 0.65 * abs(sin(Double(x) * 0.62) * cos(Double(x) * 0.23))
+                let reach = shape * strength * Double(rows)
+                for y in 0..<rows {
+                    let lit = abs(Double(y) - Double(rows - 1) / 2) * 2 < max(1, reach)
+                    canvas.fill(Circle().path(in: CGRect(x: CGFloat(x) * pitch + 2, y: CGFloat(y) * pitch + 1, width: 7, height: 7)),
+                                with: .color(.white.opacity(lit ? 1 : 0.1)))
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct DotProgress: View {
+    let fraction: Double
+
+    var body: some View {
+        Canvas { canvas, size in
+            let count = 48
+            let pitch = size.width / CGFloat(count)
+            let reached = Int((fraction * Double(count)).rounded(.up))
+            for i in 0..<count {
+                canvas.fill(Circle().path(in: CGRect(x: CGFloat(i) * pitch, y: 0, width: 7, height: 7)),
+                            with: .color(i < reached ? (i == reached - 1 ? Theme.red : .white) : .white.opacity(0.16)))
+            }
+        }
+        .frame(height: 7)
+        .accessibilityElement()
+        .accessibilityLabel("Progress")
+        .accessibilityValue("\(Int(fraction * 100)) percent")
+    }
+}
+

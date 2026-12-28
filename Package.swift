@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "Murmur",
+    name: "Yapyrus",
     platforms: [.macOS(.v14)],
     dependencies: [
         // No traits: speech recognition only, which also leaves out its prebuilt binary.
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.8", traits: [])
     ],
     targets: [
-        .executableTarget(name: "Murmur",
+        .executableTarget(name: "Yapyrus",
                           dependencies: [.product(name: "FluidAudio", package: "FluidAudio")],
-                          path: "Sources/Murmur"),
-        .testTarget(name: "MurmurTests", dependencies: ["Murmur"], path: "Tests/MurmurTests"),
+                          path: "Sources/Yapyrus"),
+        .testTarget(name: "YapyrusTests", dependencies: ["Yapyrus"], path: "Tests/YapyrusTests"),
     ],
     swiftLanguageModes: [.v5]
 )

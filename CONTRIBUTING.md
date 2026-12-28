@@ -1,38 +1,34 @@
 # Contributing
 
-## Run it
+`./install.sh` sets everything up the first time. After that, `./build.sh` rebuilds and reinstalls the app (quit Yapyrus first), and `swift test` runs the tests.
 
-- `./install.sh` sets everything up the first time.
-- `./build.sh` rebuilds and reinstalls the app. Quit Murmur first.
-- `swift test` runs the tests.
-
-## Useful commands
-
-Run these with `/Applications/Murmur.app/Contents/MacOS/Murmur`:
-
-| Option | What it does |
-|---|---|
-| `--transcribe a.wav` | Prints the text of a recording |
-| `--check-access` | Shows what the app is blocked from |
+`/Applications/Yapyrus.app/Contents/MacOS/Yapyrus --transcribe a.wav` prints the text of a recording, which helps when working on speech.
 
 ## Where things are
 
-- `Dictation.swift` runs one dictation from key tap to pasted text.
-- `KeyGesture.swift` decides what each key means. It has no system calls, so test changes there.
-- `TidyUp.swift` cleans up the text. It may only remove words, never add or change them.
-- `NotchView.swift` and `Waveform.swift` draw the notch.
-- `Command.swift` understands "Murmur, …", and `Words.swift` swaps in your own words.
-- `FileJob.swift` runs the helper that reads one chosen file.
-- `Confinement.swift` is the privacy lock.
+| Part | Files |
+|---|---|
+| One dictation, from key tap to pasted text | `Dictation`, `KeyGesture`, `KeyListener`, `Recorder`, `Transcriber`, `Paster` |
+| Changing the text | `TidyUp`, `Words`, `Rewriter` |
+| "Papyrus, …" | `Command` understands it, `Windows` moves windows and presses buttons |
+| The assistant | `Claps` hears two claps, `Assistant` sums up the day and speaks, `Rewriter` asks the model |
+| What appears while you talk | `NotchGeometry` decides where, `NotchView` and `Overlays` draw it, `NotchPanel` shows it |
+| The app's window | `MainView`, `Dock`, `HomePage`, `Pages`, `PrivacyPage`, `SettingsPage`, `Welcome` |
+| Privacy | `Confinement`, `FileJob`, `History` |
+
+`KeyGesture`, `Command`, `ClapDetector`, `Today`, `TidyUp`, `Words` and `Place` are plain logic with no system calls, so they're the easiest places to start and to test.
 
 ## Before you open a pull request
 
 - Add a test for anything you fix or change in the logic.
-- Include a picture for anything visible.
-- Keep the privacy promises in the README: no network, no saved audio, and no saved words except notes. Open an issue first if a feature would need more access.
+- Include a picture or short recording for anything visible.
+- `TidyUp` may only remove words, never add or change them.
+- Keep the promises in [SECURITY.md](SECURITY.md). If a feature needs more access, open an issue first.
+- Animations that run for a long time belong in Core Animation, so they cost nothing. See `Waveform` and `DotSky`.
 
 ## Good first ideas
 
-- More tidy-up cases
-- More voice commands
+- A new command: add it to `Command.fixed` and write a test
+- Another style for `Overlays`
 - Choosing the shortcut key
+- Tidy-up for another language

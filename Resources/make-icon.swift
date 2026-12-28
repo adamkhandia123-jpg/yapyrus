@@ -12,20 +12,25 @@ func draw(_ pixels: Int) -> Data {
     let s = CGFloat(pixels) / 1024
     let tile = NSBezierPath(roundedRect: NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s),
                             xRadius: 186 * s, yRadius: 186 * s)
-    NSGradient(starting: NSColor(red: 0.10, green: 0.16, blue: 0.34, alpha: 1),
-               ending: NSColor(red: 0.24, green: 0.42, blue: 0.64, alpha: 1))!.draw(in: tile, angle: -90)
-    // A waveform made of dots. Small sizes use fewer, bigger dots so they stay clear.
+    NSColor(red: 0.94, green: 0.94, blue: 0.92, alpha: 1).setFill()
+    tile.fill()
+    // A papyrus head, which is also a voice: rays of dots bursting from a red stem.
     let small = pixels <= 32
-    let heights = small ? [1, 3, 5, 3, 1] : [1, 3, 5, 7, 5, 3, 1]
-    let pitch: CGFloat = small ? 136 : 96, dot: CGFloat = small ? 112 : 72
-    for (x, height) in heights.enumerated() {
-        (x == heights.count / 2 ? NSColor(red: 0.95, green: 0.20, blue: 0.22, alpha: 1) : .white).setFill()
-        for y in 0..<height {
-            let cx = 512 + (CGFloat(x) - CGFloat(heights.count - 1) / 2) * pitch
-            let cy = 512 + (CGFloat(y) - CGFloat(height - 1) / 2) * pitch
-            NSBezierPath(ovalIn: NSRect(x: (cx - dot / 2) * s, y: (cy - dot / 2) * s, width: dot * s, height: dot * s)).fill()
+    let ink = NSColor(white: 0.06, alpha: 1), red = NSColor(red: 0.84, green: 0.10, blue: 0.13, alpha: 1)
+    func dot(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ color: NSColor) {
+        color.setFill()
+        NSBezierPath(ovalIn: NSRect(x: (x - size / 2) * s, y: (y - size / 2) * s, width: size * s, height: size * s)).fill()
+    }
+    let heart = CGPoint(x: 512, y: 424)
+    let rays = small ? 5 : 9, rings = small ? 2 : 3
+    for ray in 0..<rays {
+        let angle = CGFloat.pi * (0.03 + 0.94 * CGFloat(ray) / CGFloat(rays - 1))
+        for ring in 0..<rings {
+            let reach = small ? 170 + CGFloat(ring) * 135 : 138 + CGFloat(ring) * 96
+            dot(heart.x + cos(angle) * reach, heart.y + sin(angle) * reach, small ? 100 : 42 + CGFloat(ring) * 15, ink)
         }
     }
+    for step in 0..<(small ? 3 : 4) { dot(heart.x, heart.y - CGFloat(step) * (small ? 112 : 76), small ? 100 : 64, red) }
     return rep.representation(using: .png, properties: [:])!
 }
 
