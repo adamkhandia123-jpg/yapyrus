@@ -48,7 +48,12 @@ if [ "${1:-}" = --download ]; then
     sign -
     rm -rf .build/disk .build/Yapyrus.dmg && mkdir .build/disk
     mv "$APP" .build/disk/ && ln -s /Applications .build/disk/Applications
-    hdiutil create -quiet -volname Yapyrus -srcfolder .build/disk -format UDZO .build/Yapyrus.dmg
+    # macOS is sometimes still busy with the folder, so this may take a few goes.
+    for try in 1 2 3 4 5; do
+        hdiutil create -quiet -ov -volname Yapyrus -srcfolder .build/disk -format UDZO .build/Yapyrus.dmg && break
+        [ "$try" -lt 5 ] || { echo "The download couldn't be made." >&2; exit 1; }
+        sleep 3
+    done
     rm -rf .build/disk
     echo ".build/Yapyrus.dmg is ready."
     exit
