@@ -4,11 +4,12 @@ import SwiftUI
 struct KeyStatus: View {
     let clash: KeyClash
     @AppStorage(TalkKey.setting) private var key = TalkKey.rightOption
+    @AppStorage(DoubleTap.setting) private var doubleTap = DoubleTap.note
 
     var body: some View {
         HStack(alignment: .top, spacing: 28) {
             press(.tap, "Talk")
-            press(.doubleTap, "Note")
+            press(.doubleTap, doubleTap.name)
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.65), value: clash.status)
     }

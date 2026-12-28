@@ -15,7 +15,7 @@ struct PrivacyPage: View {
         ("Confinement.swift", "The lock. macOS enforces it from the moment Yapyrus opens until it quits."),
         ("KeyListener.swift", "Which keys Yapyrus can see, and when."),
         ("Recorder.swift", "The microphone. Sound stays in memory and is never written to a file."),
-        ("Claps.swift", "Listening for claps, if you switch it on."),
+        ("Wake.swift", "Listening to be woken, if you switch it on."),
         ("History.swift", "Your words, deleted after 20 minutes."),
         ("StatsLog.swift", "Everything that is saved about a dictation: the date, length, word count and app."),
         ("Rewriter.swift", "The only code that uses a network, and only to reach AI apps on this Mac."),
@@ -57,7 +57,7 @@ struct PrivacyPage: View {
                     }
                     .frame(height: 150)
                     Tile(title: "What it is allowed") {
-                        allowed("Microphone", ClapListener.isOn ? "Always on, because you switched on clapping. Sound is thrown away at once." : "Only while you’re dictating.")
+                        allowed("Microphone", Wake.onClaps || Wake.onWords ? "On, because you chose to wake it by sound. It’s checked on this Mac and thrown away, and it rests when your Mac is locked." : "Only while you’re dictating.")
                         if UserDefaults.standard.bool(forKey: Assistant.calendarSetting) { allowed("Calendar and reminders", "Read for your spoken update.") }
                         allowed("Accessibility", "To notice Option and Enter, find your cursor, and paste.")
                         allowed("A file you pick", "Only that one, by a helper that then quits.")

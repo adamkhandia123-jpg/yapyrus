@@ -3,7 +3,7 @@ import SwiftUI
 struct SettingsPage: View {
     let clash: KeyClash
     let modelChanged: () -> Void
-    let clapsChanged: () -> Void
+    let wakeChanged: () -> Void
     let brief: () -> Void
     let welcomeAgain: () -> Void
     @AppStorage(DisplayStyle.setting) private var style = DisplayStyle.automatic
@@ -12,7 +12,11 @@ struct SettingsPage: View {
     @AppStorage(Rewriter.setting) private var rewriteWith = ""
     @AppStorage(TidyUp.setting) private var tidyUp = true
     @AppStorage(Command.setting) private var commands = true
-    @AppStorage(ClapListener.setting) private var claps = false
+    @AppStorage(Wake.clapsSetting) private var claps = false
+    @AppStorage(Wake.wordsSetting) private var wakeWords = false
+    @AppStorage(Wake.phraseSetting) private var phrase = ""
+    @AppStorage(Command.nameSetting) private var name = ""
+    @AppStorage(DoubleTap.setting) private var doubleTap = DoubleTap.note
     @AppStorage(Assistant.calendarSetting) private var useCalendar = false
     @State private var localModel: String?
     @State private var looked = false
@@ -23,6 +27,10 @@ struct SettingsPage: View {
             Tile(title: "Your key") {
                 Choices(options: TalkKey.allCases.map { ($0, $0.name.prefix(1).uppercased() + $0.name.dropFirst()) }, chosen: $key)
                 KeyStatus(clash: clash)
+                HStack(spacing: 12) {
+                    Text("Two taps").font(.system(size: 14, weight: .medium))
+                    Choices(options: DoubleTap.allCases.map { ($0, $0.name) }, chosen: $doubleTap)
+                }
                 if let app = clash.culprit { ClashAdvice(app: app) }
                 Caption("While you’re talking, Enter sends, \(key.name) pastes, and Esc cancels.")
             }
@@ -43,34 +51,51 @@ struct SettingsPage: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Tile(title: "Assistant") {
-                toggle($claps, "Clap twice to wake it", "Then just talk: “Wake up, daddy’s home”, “What time is it?” or “Open Safari”. It stops listening when you stop talking. "
-                    + "To hear claps, the Mac’s microphone stays on while this is switched on. Each scrap of sound is checked for a clap and thrown away.")
-                toggle($useCalendar, "Include my calendar and reminders", "Adds what’s left today to your spoken update.")
-                Button("Hear today’s update", action: brief).buttonStyle(PillButton())
+            Tile(title: "Wake it by voice") {
+                HStack(alignment: .top, spacing: 14) {
+                    Image(systemName: "mic.slash.fill").font(.system(size: 15)).frame(width: 34, height: 34).background(Theme.paper, in: .circle).foregroundStyle(.black)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("“Siri, wake Yapyrus”").font(.system(size: 14, weight: .medium))
+                        Caption("The private way. Apple’s Siri does the listening, and Yapyrus’s microphone stays off until you call it. "
+                            + "Also try “Siri, Yapyrus update”. To use words of your own, make a shortcut in the Shortcuts app and give it any name.")
+                        Button("Open Shortcuts") { NSWorkspace.shared.open(URL(string: "shortcuts://")!) }.buttonStyle(PillButton()).padding(.top, 4)
+                    }
+                }
+                Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
+                Caption("These two keep the microphone on, so macOS shows its orange dot. Only Apple’s own apps can listen without it. "
+                    + "Everything is checked on this Mac and thrown away, and it rests when your Mac is locked.")
+                toggle($wakeWords, "Say your own wake words", "Then carry on: “\(shownPhrase), what time is it?”")
+                if wakeWords { Field(label: "Wake words", example: Wake.usualPhrase, text: $phrase).frame(maxWidth: 300) }
+                toggle($claps, "Clap twice", "Then just talk. It stops listening when you do.")
+            }
+            Tile(title: "Your update") {
+                toggle($useCalendar, "Include my calendar and reminders", "Adds what’s left today when you say “Wake up, daddy’s home” or “What’s happening today?”")
+                Button("Hear it now", action: brief).buttonStyle(PillButton())
             }
             Tile(title: "Tidy-up") {
                 toggle($tidyUp, "Take out ums, stumbles and corrections", "“Um, let’s meet at 2, actually 3” becomes “Let’s meet at 3”. English only.")
             }
             Tile(title: "Voice commands") {
-                toggle($commands, "Start with “Papyrus” to give a command", "Anything it doesn’t recognise is typed as normal.")
+                toggle($commands, "Start with “\(shownName)” to give a command", "Anything it doesn’t recognise is typed as normal. Add commands of your own in Words.")
+                Field(label: "What to call it", example: Command.usualName, text: $name).frame(maxWidth: 300)
                 Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
-                    example("Papyrus, open Safari", "Opens an app")
-                    example("Papyrus, put Safari on the left and Notes on the right", "Arranges your windows")
-                    example("Papyrus, click Send", "Presses a button by its name")
-                    example("Papyrus, what’s happening today?", "Tells you about your day, out loud")
-                    example("Papyrus, make this shorter", "Rewrites the text you’ve selected")
-                    example("Papyrus, run Morning Lights", "Runs your own shortcut from the Shortcuts app")
-                    example("Papyrus, search for train times", "Searches the web in your browser")
-                    example("Papyrus, undo that", "Also copy, paste, cut, redo and select all")
-                    example("Papyrus, volume down", "Also mute, play, pause and next song")
+                    example("\(shownName), open Safari", "Opens an app")
+                    example("\(shownName), put Safari on the left and Notes on the right", "Arranges your windows")
+                    example("\(shownName), click Send", "Presses a button by its name")
+                    example("\(shownName), what’s happening today?", "Tells you about your day, out loud")
+                    example("\(shownName), make this shorter", "Rewrites the text you’ve selected")
+                    example("\(shownName), run Morning Lights", "Runs your own shortcut from the Shortcuts app")
+                    example("\(shownName), search for train times", "Searches the web in your browser")
+                    example("\(shownName), undo that", "Also copy, paste, cut, redo and select all")
+                    example("\(shownName), volume down", "Also mute, play, pause and next song")
                 }
             }
             Button("Show the welcome again", action: welcomeAgain).buttonStyle(PillButton()).padding(.top, 6)
         }
         .onChange(of: speech) { modelChanged() }
         .onChange(of: key) { clash.forget() }
-        .onChange(of: claps) { clapsChanged() }
+        .onChange(of: claps) { wakeChanged() }
+        .onChange(of: wakeWords) { wakeChanged() }
         .onChange(of: useCalendar) {
             guard useCalendar else { return }
             Task { if await !Assistant.askForCalendar() { useCalendar = false } }
@@ -81,6 +106,9 @@ struct SettingsPage: View {
             looked = true
         }
     }
+
+    private var shownName: String { name.contains(where: \.isLetter) ? name : Command.usualName }
+    private var shownPhrase: String { phrase.contains(where: \.isLetter) ? phrase : Wake.usualPhrase }
 
     private var rewriteDetail: String {
         guard let app = LocalAI(rawValue: rewriteWith) else {
@@ -111,7 +139,7 @@ struct SettingsPage: View {
 }
 
 /// A row of pills with one chosen, and a highlight that slides between them.
-private struct Choices<Value: Hashable>: View {
+struct Choices<Value: Hashable>: View {
     let options: [(value: Value, name: String)]
     @Binding var chosen: Value
     @Namespace private var space

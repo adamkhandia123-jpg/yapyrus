@@ -38,6 +38,17 @@ $([ "$COMMIT" = main ] || echo "<key>YapyrusCommit</key><string>$COMMIT</string>
 <key>NSMicrophoneUsageDescription</key><string>Yapyrus listens only while you dictate, and turns your speech into text on this Mac.</string>
 </dict></plist>
 P
+# Tells Siri and Shortcuts what Yapyrus can do.
+LISTS=$(mktemp -d)
+find "$PWD/Sources/Yapyrus" -name '*.swift' > "$LISTS/sources"
+find "$PWD/.build/out/Intermediates.noindex/Yapyrus.build/Release/Yapyrus-p.build" -name '*.swiftconstvalues' > "$LISTS/values"
+xcrun appintentsmetadataprocessor --output "$APP/Contents/Resources" --module-name Yapyrus --bundle-identifier local.yapyrus.app \
+    --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" --sdk-root "$(xcrun --show-sdk-path)" \
+    --xcode-version "$(xcodebuild -version | awk '/Build/{print $3}')" --platform-family macOS --deployment-target 14.0 \
+    --target-triple arm64-apple-macos14.0 --source-file-list "$LISTS/sources" --swift-const-vals-list "$LISTS/values" \
+    --force --compile-time-extraction --no-app-shortcuts-localization > "$LISTS/log" 2>&1 || cat "$LISTS/log"
+[ -d "$APP/Contents/Resources/Metadata.appintents" ] || echo "Siri won't know about this copy, but everything else works."
+
 cp THIRD-PARTY.md LICENSE "$APP/Contents/Resources/"
 # The hardened runtime stops other programs loading code into Yapyrus to borrow its permissions.
 sign() { codesign --force --options runtime --entitlements Resources/Yapyrus.entitlements -s "$1" "$APP"; }

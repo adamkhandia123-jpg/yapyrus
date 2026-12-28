@@ -11,12 +11,12 @@
 | One dictation, from key tap to pasted text | `Dictation`, `TalkKey`, `KeyGesture`, `KeyListener`, `Recorder`, `Transcriber`, `Paster` |
 | Changing the text | `TidyUp`, `Words`, `Rewriter` |
 | "Papyrus, …" | `Command` understands it, `Windows` moves windows and presses buttons |
-| The assistant | `Claps` hears two claps, `Assistant` sums up the day and speaks, `Rewriter` asks the model |
+| The assistant | `Wake` and `Claps` listen for it, `SiriActions` lets Siri do it instead, `Assistant` sums up the day and speaks, `Rewriter` asks the model |
 | What appears while you talk | `NotchGeometry` decides where, `NotchView` and `Overlays` draw it, `NotchPanel` shows it |
 | The app's window | `MainView`, `Dock`, `HomePage`, `Pages`, `PrivacyPage`, `SettingsPage`, `Welcome` |
 | Privacy | `Confinement`, `FileJob`, `History` |
 
-`KeyGesture`, `Command`, `ClapDetector`, `Today`, `TidyUp`, `Words` and `Place` are plain logic with no system calls, so they're the easiest places to start and to test.
+`KeyGesture`, `Command`, `ClapDetector`, `SpeechCutter`, `Today`, `TidyUp`, `Words` and `Place` are plain logic with no system calls, so they're the easiest places to start and to test.
 
 ## Before you open a pull request
 

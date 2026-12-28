@@ -30,7 +30,12 @@ Everything happens on your Mac. Yapyrus can't reach the internet, never saves yo
 | "run Morning Lights" | Runs your own shortcut from Apple's Shortcuts app |
 | "open Safari", "search for train times", "undo that", "volume down" | Just that |
 
-**An assistant that answers out loud.** Switch it on in Settings, clap twice, and say "Wake up, daddy's home" for an update on your day: the time, what's left in your calendar, reminders, and what you've been up to. Or ask it anything. Without clapping, start with "Papyrus".
+**An assistant that answers out loud.** Ask it anything, or say "Wake up, daddy's home" for an update on your day: the time, what's left in your calendar, reminders, and what you've been up to. Wake it however you like:
+- "Siri, wake Yapyrus". Siri does the listening, so Yapyrus's microphone stays off until then.
+- Your key, tapped twice.
+- Your own wake words, or two claps. These keep the microphone on, so they're off unless you choose them.
+
+**Make it yours.** Choose the key, what two taps do, and what to call it ("Jarvis, open Safari"). Make commands of your own: "movie time" can open TV and fill the screen.
 
 **Your choice of models**
 - Speech: English, or 25 European languages.
@@ -92,6 +97,7 @@ Don't use sudo, and don't turn off any macOS protection.
 | It stopped working after an update | Without an Apple developer certificate, macOS treats each version as a new app. Remove Yapyrus from the Accessibility list, open it again and allow it. |
 | Something else opens when you tap the key | Settings > Your key shows which app it is. For Claude, go to its Settings > Desktop app and turn off **Quick access shortcut**. Or choose a different key in Yapyrus. |
 | "By your cursor" appears somewhere else | Some apps don't share where the text cursor is, so it uses the notch or pill. |
+| Siri doesn't know Yapyrus | Open Yapyrus once, wait a minute, and check it appears in the Shortcuts app. Siri has to be switched on in System Settings. |
 | Clapping doesn't wake it | Clap sharply, about a third of a second apart, near the Mac. It uses the Mac's own microphone, not a headset's. |
 | LM Studio isn't found | In LM Studio, open Developer and start the local server. |
 

@@ -513,3 +513,53 @@ struct TalkKeyTests {
         #expect(KeyClash.culprit(before: [1], after: open + [window(4, 20, "Claude")], me: 99) == "Claude")
     }
 }
+
+struct WakeTests {
+    @Test func hearsThePhraseOnlyAtTheStart() {
+        #expect(Wake.rest(of: "Wake up!", after: "Wake up") == "")
+        #expect(Wake.rest(of: "Wake up, daddy's home.", after: "wake up") == "daddy's home")
+        #expect(Wake.rest(of: "Hey Jarvis, open Safari.", after: "Jarvis") == "open Safari")
+        #expect(Wake.rest(of: "Javis, open Safari.", after: "Jarvis") == "open Safari")
+        #expect(!Phrase.alike("make", "wake") && !Phrase.alike("jarvis", "travis") && Phrase.alike("jarviss", "jarvis"))
+        for other in ["I need to wake up early.", "Wake upstairs.", "Awake up", "Jarvis"] { #expect(Wake.rest(of: other, after: "Wake up") == nil) }
+        #expect(Wake.rest(of: "anything", after: "  ") == nil)
+    }
+
+    @Test func cutsOutShortThingsPeopleSay() {
+        func sound(_ parts: [(seconds: Double, loud: Float)]) -> [Float] {
+            var all: [Float] = []
+            for part in parts { for _ in 0..<Int(part.seconds * 16_000) { all.append(Float.random(in: -part.loud...part.loud)) } }
+            return all
+        }
+        func said(_ samples: [Float]) -> [Int] {
+            var cutter = SpeechCutter(), found: [Int] = []
+            for start in stride(from: 0, to: samples.count, by: 700) {
+                if let one = cutter.hear(Array(samples[start..<min(start + 700, samples.count)])) { found.append(one.count) }
+            }
+            return found
+        }
+        let one = said(sound([(1, 0.002), (1, 0.2), (1.5, 0.002)]))
+        #expect(one.count == 1 && (24_000...40_000).contains(one[0]))
+        #expect(said(sound([(1, 0.002), (1, 0.2), (1.2, 0.002), (0.6, 0.2), (1.2, 0.002)])).count == 2)
+        #expect(said(sound([(1, 0.002), (12, 0.2), (1.5, 0.002)])).isEmpty) // a film, or a long chat
+        #expect(said(sound([(5, 0.002)])).isEmpty)
+    }
+
+    @Test func answersToAnyName() {
+        #expect(Command.request(in: "Jarvis, open Safari.", called: "Jarvis") == "open Safari")
+        #expect(Command.request(in: "Javis, open Safari.", called: "Jarvis") == "open Safari")
+        #expect(Command.request(in: "Papyrus, open Safari.", called: "Jarvis") == nil)
+        #expect(Command.request(in: "Jarvis.", called: "Jarvis") == nil)
+    }
+
+    @Test @MainActor func runsYourOwnCommands() {
+        let words = Words(file: FileManager.default.temporaryDirectory.appending(path: "\(UUID())/words.json"))
+        words.add(say: "Movie time", type: "open TV and make it full screen", isCommand: true)
+        words.add(say: "my address", type: "12 Example Street")
+        #expect(words.command(for: "Movie time!") == .several([.open("TV"), .window(.full, app: "TV")]))
+        #expect(words.command(for: "It's movie time now") == nil)
+        #expect(words.command(for: "my address") == nil)
+        #expect(words.apply(to: "Movie time. Send it to my address") == "Movie time. Send it to 12 Example Street")
+        #expect(Command.known("dance for me") == nil)
+    }
+}

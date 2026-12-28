@@ -6,7 +6,8 @@ import FluidAudio
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = PanelModel()
     private let transcriber = Transcriber()
-    private let claps = ClapListener()
+    private let ears = WakeListener()
+    private var asleep = false
     private let clash = KeyClash()
     private lazy var assistant = Assistant(store: store, notes: notes)
     private let keys = KeyListener()
@@ -23,13 +24,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MainView(navigator: navigator, store: store, setup: setup, clash: clash, history: history, words: words, files: files, notes: notes,
                  openNotes: { [unowned self] in notesWindow.show() },
                  modelChanged: { [unowned self] in loadModel() },
-                 clapsChanged: { [unowned self] in listenForClaps() },
+                 wakeChanged: { [unowned self] in listenToWake() },
                  brief: { [unowned self] in dictation.brief() })
     }
     private lazy var notesWindow = NotesWindow(notes: notes) { [unowned self] in dictation.startNote() }
     private var statusItem: NSStatusItem?
 
+    private(set) static weak var current: AppDelegate?
+
+    func wake() { dictation.startHandsFree() }
+    func brief() { dictation.brief() }
+    func note() { dictation.startNote() }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Self.current = self
         NSApp.mainMenu = makeMainMenu()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Yapyrus")
@@ -47,9 +55,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         dictation.onModeChange = { [unowned self] in
             keys.modeChanged()
-            listenForClaps()
+            listenToWake()
         }
-        claps.onClaps = { [unowned self] in dictation.startHandsFree() }
+        ears.onClaps = { [unowned self] in dictation.startHandsFree() }
+        ears.onSpeech = { [unowned self] in dictation.overheard($0) }
+        restWhenLocked()
         dictation.onFinished = { [unowned self] in Task { await self.store.reload() } }
 
         panel.warmUp()
@@ -61,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !CommandLine.arguments.contains("--quiet") { window.show() }
 
         loadModel()
-        listenForClaps()
+        listenToWake()
         Task {
             // The welcome asks for these itself, once it has explained them.
             while navigator.welcoming {
@@ -88,10 +98,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Never while dictating, so the two don't share the microphone.
-    private func listenForClaps() {
-        let wanted = ClapListener.isOn && dictation.mode == .idle && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-        if wanted { claps.start() } else { claps.stop() }
+    /// Off unless it's been switched on, and never while dictating, locked or with the display asleep.
+    private func listenToWake() {
+        let free = dictation.mode == .idle && !asleep && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        ears.listen(claps: free && Wake.onClaps, words: free && Wake.onWords)
+    }
+
+    private func restWhenLocked() {
+        func watch(_ center: NotificationCenter, _ name: String, _ asleep: Bool) {
+            center.addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.asleep = asleep
+                    self?.listenToWake()
+                }
+            }
+        }
+        watch(DistributedNotificationCenter.default(), "com.apple.screenIsLocked", true)
+        watch(DistributedNotificationCenter.default(), "com.apple.screenIsUnlocked", false)
+        watch(NSWorkspace.shared.notificationCenter, NSWorkspace.screensDidSleepNotification.rawValue, true)
+        watch(NSWorkspace.shared.notificationCenter, NSWorkspace.screensDidWakeNotification.rawValue, false)
     }
 
     private func loadModel() {

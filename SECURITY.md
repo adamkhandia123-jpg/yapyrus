@@ -6,7 +6,7 @@ Yapyrus can hear your microphone and press keys for you, so you should be carefu
 
 | Permission | Why |
 |---|---|
-| Microphone | To hear you while you're dictating, or testing the microphone in the welcome. If you switch on **Clap twice to wake it**, it stays on to listen for claps. That's off unless you choose it. |
+| Microphone | To hear you while you're dictating, or testing the microphone in the welcome. If you choose to wake it with your own words or claps, it stays on to listen for them, except when your Mac is locked or its display is asleep. That's off unless you switch it on. Waking it with Siri or the keyboard keeps the microphone off. |
 | Accessibility | To notice Option and Enter, find your text cursor, paste, move windows and press the buttons you name |
 
 Accessibility is a powerful permission. macOS doesn't offer a smaller one that would work, so the limits below are in the code.
@@ -36,7 +36,7 @@ Everything is in `~/Library/Application Support/Yapyrus`:
 | `spokenly-days.json` | Daily totals, if you used Spokenly |
 | `notes.json`, `words.json` | Notes and words you chose to save |
 
-What you dictate is kept in memory for 20 minutes. Sound is never written to a file. When listening for claps, each scrap is checked and thrown away. There is no tracking of any kind.
+What you dictate is kept in memory for 20 minutes. Sound is never written to a file. When waiting to be woken, what it hears is checked on your Mac for the wake words or claps, then thrown away. There is no tracking of any kind.
 
 ## Check it yourself
 
@@ -46,7 +46,7 @@ What you dictate is kept in memory for 20 minutes. Sound is never written to a f
 | [main.swift](Sources/Yapyrus/main.swift) | That the sandbox starts first |
 | [KeyListener.swift](Sources/Yapyrus/KeyListener.swift) | That ordinary keys are only visible during a dictation |
 | [Recorder.swift](Sources/Yapyrus/Recorder.swift) | That sound stays in memory |
-| [Claps.swift](Sources/Yapyrus/Claps.swift) | That listening for claps keeps nothing |
+| [Wake.swift](Sources/Yapyrus/Wake.swift) | When it listens to be woken, and that it keeps nothing |
 | [StatsLog.swift](Sources/Yapyrus/StatsLog.swift) | What is saved about each dictation |
 | [Rewriter.swift](Sources/Yapyrus/Rewriter.swift) | The only code that uses a network |
 

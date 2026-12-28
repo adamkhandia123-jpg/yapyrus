@@ -16,22 +16,47 @@ struct PageTitle: View {
     }
 }
 
+struct Field: View {
+    let label: String
+    let example: String
+    @Binding var text: String
+    var submit: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Caption(label)
+            TextField("", text: $text, prompt: Text(example).foregroundStyle(.white.opacity(0.5)))
+                .textFieldStyle(.plain).font(.system(size: 14))
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(.white.opacity(0.07), in: .rect(cornerRadius: 12))
+                .accessibilityLabel(label)
+                .onSubmit(submit)
+        }
+    }
+}
+
 struct WordsPage: View {
     let words: Words
+    @AppStorage(Command.nameSetting) private var name = ""
     @State private var say = ""
     @State private var type = ""
+    @State private var does = false
+    @State private var problem: String?
 
     var body: some View {
         VStack(spacing: 14) {
-            PageTitle(title: "Words", detail: "Teach Yapyrus names it gets wrong, or say a short phrase to type something longer.")
+            PageTitle(title: "Words", detail: "Fix a name it gets wrong, say a short phrase to type something longer, or make a command of your own.")
             Tile(title: "Add") {
+                Choices(options: [(false, "Type something"), (true, "Do something")], chosen: $does)
                 HStack(alignment: .bottom, spacing: 12) {
-                    field("When I say", "my address", $say)
+                    Field(label: "When I say", example: does ? "movie time" : "my address", text: $say, submit: add)
                     Image(systemName: "arrow.right").foregroundStyle(Theme.quiet).padding(.bottom, 9)
-                    field("Type", "12 Example Street, London", $type)
+                    Field(label: does ? "Do this" : "Type", example: does ? "open TV and make it full screen" : "12 Example Street, London", text: $type, submit: add)
                     Button("Add", action: add).buttonStyle(PillButton(prominent: true)).padding(.bottom, 3)
                         .disabled(say.isEmpty || type.isEmpty)
                 }
+                if let problem { Text(problem).font(.system(size: 13, weight: .medium)) }
+                else if does { Caption("Write it the way you’d say it, without the name. Join up to five things with “and”. All the commands are in Settings.") }
             }
             Tile(title: "Your words") {
                 if words.entries.isEmpty { Caption("Nothing added yet.") }
@@ -39,7 +64,8 @@ struct WordsPage: View {
                     ForEach(words.entries) { entry in
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             Text(entry.say).fontWeight(.medium).frame(width: 220, alignment: .leading)
-                            Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                            Image(systemName: entry.isCommand == true ? "bolt.fill" : "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                                .accessibilityLabel(entry.isCommand == true ? "does" : "types")
                             Text(entry.type).lineLimit(3)
                             Spacer()
                             Button("Remove") { words.remove(entry) }.buttonStyle(PillButton())
@@ -52,23 +78,18 @@ struct WordsPage: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: words.entries)
-    }
-
-    private func field(_ label: String, _ example: String, _ text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Caption(label)
-            TextField("", text: text, prompt: Text(example).foregroundStyle(.white.opacity(0.5)))
-                .textFieldStyle(.plain).font(.system(size: 14))
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(.white.opacity(0.07), in: .rect(cornerRadius: 12))
-                .accessibilityLabel(label)
-                .onSubmit(add)
-        }
+        .animation(.smooth(duration: 0.2), value: does)
+        .onChange(of: does) { problem = nil }
     }
 
     private func add() {
         guard !say.isEmpty, !type.isEmpty else { return }
-        words.add(say: say, type: type)
+        if does, Command.known(type) == nil {
+            problem = "Yapyrus doesn’t know how to do that yet. Try something like “open Safari and put it on the left”."
+            return
+        }
+        words.add(say: say, type: type, isCommand: does)
+        problem = nil
         say = ""
         type = ""
     }

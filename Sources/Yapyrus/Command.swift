@@ -23,12 +23,27 @@ enum Command: Equatable {
     static let setting = "voiceCommands"
     static var isOn: Bool { UserDefaults.standard.object(forKey: setting) as? Bool ?? true }
 
+    static let nameSetting = "calledName"
+    static let usualName = "Papyrus"
+    static var name: String {
+        let own = UserDefaults.standard.string(forKey: nameSetting) ?? ""
+        return own.contains(where: \.isLetter) ? own : usualName
+    }
+
+    /// A command by itself, without the name first.
+    static func known(_ text: String) -> Command? {
+        understand(text.trimmingCharacters(in: CharacterSet(charactersIn: " .!?,")))
+    }
+
     static func isAddressed(_ text: String) -> Bool { request(in: text) != nil }
 
-    /// "Papyrus", and the ways the model tends to spell it or the app's name.
-    private static func request(in text: String) -> String? {
-        let name = #"^(?:(?:hey|ok|okay)[,\s]+)?[yp]app?[iyaeu]a?r[uioe]s+[,.!:]?\s+"#
-        guard let start = text.range(of: name, options: [.regularExpression, .caseInsensitive]) else { return nil }
+    /// What was said to it. "Papyrus" also matches the ways the model tends to spell it.
+    static func request(in text: String, called name: String = Command.name) -> String? {
+        guard name == usualName else {
+            return Wake.rest(of: text, after: name).flatMap { $0.isEmpty ? nil : $0.trimmingCharacters(in: CharacterSet(charactersIn: " .!?,")) }
+        }
+        let opening = #"^(?:(?:hey|ok|okay)[,\s]+)?[yp]app?[iyaeu]a?r[uioe]s+[,.!:]?\s+"#
+        guard let start = text.range(of: opening, options: [.regularExpression, .caseInsensitive]) else { return nil }
         return text[start.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " .!?,"))
     }
 

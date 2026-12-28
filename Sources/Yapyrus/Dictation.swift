@@ -40,7 +40,7 @@ final class Dictation {
         switch (action, mode) {
         case (.toggle, .idle): begin()
         case (.toggle, .listening): finish(send: false)
-        case (.note, .listening): isNote = true
+        case (.note, .listening): secondTap()
         case (.send, .listening): finish(send: true)
         case (.send, .transcribing): sendWhenDone = true
         case (.cancel, .listening): cancel()
@@ -49,10 +49,42 @@ final class Dictation {
         }
     }
 
-    /// Two claps: listens without any keys, and stops by itself when you do.
+    private func secondTap() {
+        switch DoubleTap.chosen {
+        case .note: isNote = true
+        case .assistant:
+            isHandsFree = true
+            model.isCommand = true
+        case .nothing: cancel()
+        }
+    }
+
+    /// Listens without any keys, and stops by itself when you do.
     func startHandsFree() {
         guard mode == .idle else { return }
         begin(handsFree: true)
+    }
+
+    /// Something overheard while waiting to be woken. Usually it's nothing to do with Yapyrus, and is forgotten.
+    func overheard(_ samples: [Float]) {
+        guard mode == .idle else { return }
+        Task {
+            guard let heard = try? await transcriber.transcribe(samples), mode == .idle,
+                  let rest = Wake.rest(of: heard, after: Wake.phrase) else { return }
+            // "Wake up, daddy's home" says it all in one go.
+            guard let command = words.command(for: rest) ?? Command.handsFree(rest) else { startHandsFree(); return }
+            session += 1
+            mode = .transcribing
+            model.phase = .hidden
+            panel.present()
+            try? await Task.sleep(for: .milliseconds(20))
+            let target = NSWorkspace.shared.frontmostApplication
+            model.begin(for: target)
+            model.isCommand = true
+            model.phase = .transcribing
+            _ = await perform(command, in: target)
+            mode = .idle
+        }
     }
 
     /// Gives the update without being asked out loud, for the button in Settings.
@@ -115,7 +147,7 @@ final class Dictation {
             let start = Date()
             var lastSound: Date?
             while session == current, mode == .listening {
-                if handsFree {
+                if isHandsFree {
                     if recorder.level > 0.42 { lastSound = .now }
                     if let lastSound { if -lastSound.timeIntervalSinceNow > 1.3 { finish(send: false); return } }
                     else if -start.timeIntervalSinceNow > 6 { cancel(); return }
@@ -182,7 +214,7 @@ final class Dictation {
                 let heard = try await transcriber.transcribe(samples, reuse: reuse)
                 let tidy = TidyUp.isOn ? TidyUp.apply(heard) : heard
                 if isHandsFree, tidy.isEmpty { close(after: 0); return }
-                if !isNote, isHandsFree || Command.isOn, let command = isHandsFree ? Command.handsFree(tidy) : Command.parse(tidy) {
+                if !isNote, let command = command(in: tidy) {
                     model.isCommand = true
                     if await !perform(command, in: target) {
                         history.add(tidy, appID: target?.bundleIdentifier)
@@ -222,6 +254,13 @@ final class Dictation {
                 show("Something went wrong. Try again", for: 2.5)
             }
         }
+    }
+
+    private func command(in said: String) -> Command? {
+        if isHandsFree { return words.command(for: Command.request(in: said) ?? said) ?? Command.handsFree(said) }
+        guard Command.isOn else { return nil }
+        // Your own commands work with or without the name.
+        return words.command(for: Command.request(in: said) ?? said) ?? Command.parse(said)
     }
 
     /// Returns false if it couldn't be done, after saying why.

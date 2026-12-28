@@ -34,7 +34,7 @@ struct MainView: View {
     let notes: Notes
     let openNotes: () -> Void
     let modelChanged: () -> Void
-    let clapsChanged: () -> Void
+    let wakeChanged: () -> Void
     let brief: () -> Void
     @State private var position = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -100,7 +100,7 @@ struct MainView: View {
         case .words: WordsPage(words: words)
         case .files: FilesPage(files: files, notes: notes)
         case .privacy: PrivacyPage()
-        case .settings: SettingsPage(clash: clash, modelChanged: modelChanged, clapsChanged: clapsChanged, brief: brief) { withAnimation(.smooth(duration: 0.4)) { navigator.welcoming = true } }
+        case .settings: SettingsPage(clash: clash, modelChanged: modelChanged, wakeChanged: wakeChanged, brief: brief) { withAnimation(.smooth(duration: 0.4)) { navigator.welcoming = true } }
         }
     }
 }

@@ -39,6 +39,14 @@ enum TalkKey: String, CaseIterable {
     }
 }
 
+enum DoubleTap: String, CaseIterable {
+    case note, assistant, nothing
+
+    static let setting = "doubleTap"
+    static var chosen: DoubleTap { UserDefaults.standard.string(forKey: setting).flatMap(Self.init) ?? .note }
+    var name: String { switch self { case .note: "Save a note"; case .assistant: "Ask or command"; case .nothing: "Nothing" } }
+}
+
 /// Notices when another app reacts to the same key, by looking for a window that opens just after it.
 /// It sees which app a window belongs to, never what's in it.
 @MainActor @Observable
