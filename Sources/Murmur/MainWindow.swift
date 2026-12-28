@@ -5,18 +5,20 @@ import SwiftUI
 @MainActor
 final class MainWindow: NSObject, NSWindowDelegate {
     private let store: StatsStore
+    private let navigator: Navigator
     private let content: () -> MainView
     private var window: NSWindow?
 
-    init(store: StatsStore, content: @escaping () -> MainView) {
+    init(store: StatsStore, navigator: Navigator, content: @escaping () -> MainView) {
         self.store = store
+        self.navigator = navigator
         self.content = content
     }
 
     func show() {
         NSApp.setActivationPolicy(.regular)
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 760),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 960, height: 820),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
             w.title = "Murmur"
@@ -25,12 +27,13 @@ final class MainWindow: NSObject, NSWindowDelegate {
             w.appearance = NSAppearance(named: .darkAqua)
             w.isReleasedWhenClosed = false
             w.contentViewController = NSHostingController(rootView: content())
-            w.setContentSize(NSSize(width: 920, height: 760))
+            w.setContentSize(NSSize(width: 960, height: 820))
             w.center()
             w.setFrameAutosaveName("Main")
             w.delegate = self
             window = w
         }
+        if window?.isVisible != true { navigator.openings += 1 }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
         Task { await store.reload() }

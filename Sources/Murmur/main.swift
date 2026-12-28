@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let navigator = Navigator()
     private lazy var panel = NotchPanel(model: model)
     private lazy var dictation = Dictation(model: model, panel: panel, transcriber: transcriber, history: history, notes: notes, words: words)
-    private lazy var window = MainWindow(store: store) { [unowned self] in
+    private lazy var window = MainWindow(store: store, navigator: navigator) { [unowned self] in
         MainView(navigator: navigator, store: store, setup: setup, history: history, words: words, files: files, notes: notes) {
             [unowned self] in notesWindow.show()
         }

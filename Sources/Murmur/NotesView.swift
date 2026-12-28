@@ -8,7 +8,7 @@ struct NotesView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Notes").font(.system(size: 22, weight: .regular))
+                Text("Notes").font(.system(size: 28, weight: .light))
                 Spacer()
                 Button(action: record) {
                     HStack(spacing: 6) {
@@ -28,23 +28,23 @@ struct NotesView: View {
                     Button("Undo") { notes.undoDelete() }.buttonStyle(PillButton())
                 }
                 .padding(.horizontal, 18).padding(.vertical, 10)
-                .background(.black.opacity(0.25))
+                .background(Theme.red)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.smooth(duration: 0.25), value: notes.all.map(\.id))
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: notes.all.map(\.id))
         .animation(.smooth(duration: 0.25), value: notes.lastDeleted)
         .ignoresSafeArea(edges: .top)
         .foregroundStyle(.white)
         .frame(minWidth: 300, minHeight: 260)
-        .background { Sky() }
+        .background(Theme.ink)
         .environment(\.colorScheme, .dark)
     }
 
     private var list: some View {
         ScrollView {
             LazyVStack(spacing: 10) {
-                ForEach(notes.all) { NoteCard(note: $0, notes: notes).transition(.opacity) }
+                ForEach(notes.all) { NoteCard(note: $0, notes: notes).transition(.scale(scale: 0.9).combined(with: .opacity)) }
             }
             .padding(.horizontal, 14).padding(.bottom, 14)
         }
@@ -83,8 +83,7 @@ private struct NoteCard: View {
             .buttonStyle(PillButton())
         }
         .padding(14)
-        .background(.black.opacity(0.2), in: .rect(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.1)) }
+        .background(Theme.tile, in: .rect(cornerRadius: 20, style: .continuous))
     }
 
     private var when: String {

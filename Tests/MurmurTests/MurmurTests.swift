@@ -323,3 +323,12 @@ struct ConfinementTests {
         #expect(rules.contains(#"(literal "/tmp/a\")(allow network*)(\"b\\.wav")"#))
     }
 }
+
+@MainActor struct DockTests {
+    @Test func stretchesPastTheEndsButNeverFar() {
+        #expect(Dock.stretch(1.4) == 1.4)
+        #expect(Dock.stretch(0) == 0 && Dock.stretch(3) == 3)
+        #expect(Dock.stretch(-0.5) < 0 && Dock.stretch(-50) > -0.3)
+        #expect(Dock.stretch(3.5) > 3 && Dock.stretch(50) < 3.3)
+    }
+}

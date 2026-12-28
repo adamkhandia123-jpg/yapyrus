@@ -4,178 +4,234 @@ struct HomePage: View {
     let store: StatsStore
     let setup: Setup
     let history: History
+    let active: Bool
+    let openings: Int
     let openNotes: () -> Void
 
     private var summary: StatsSummary { store.summary }
 
     var body: some View {
-        VStack(spacing: 14) {
-            hero
+        VStack(spacing: 12) {
             if !setup.ready { SetupCard(setup: setup).transition(.opacity) }
-            Card(title: "Last 30 days", symbol: "calendar") { DotChart(days: summary.lastDays) }
-            HStack(spacing: 14) {
-                Card(title: "Time saved", symbol: "clock") { TimeSaved(seconds: summary.secondsSaved) }
-                Card(title: "Speaking speed", symbol: "gauge.with.needle") { Speed(wordsPerMinute: summary.wordsPerMinute) }
-                Card(title: "Streak", symbol: "flame") { Streak(summary: summary) }
+            HStack(spacing: 12) {
+                hero.entrance(0)
+                Speedometer(speed: Double(summary.wordsPerMinute), openings: openings).frame(width: 260, height: 260).entrance(1)
+            }
+            .frame(height: 260)
+            HStack(spacing: 12) {
+                Tile(title: "Last 30 days") { DotChart(days: summary.lastDays) }.entrance(2)
+                Tile(title: "Streak", style: .red) { Streak(summary: summary) }.frame(width: 176).entrance(3)
+                Tile(title: "Time saved", style: .paper) { TimeSaved(seconds: summary.secondsSaved) }.frame(width: 176).entrance(4)
+            }
+            .frame(height: 250)
+            HStack(alignment: .top, spacing: 12) {
+                Tile(title: "Top apps") { TopApps(apps: summary.topApps) }.entrance(5)
+                Tile(title: "Last 20 minutes") { HistoryList(history: history) }.entrance(6)
             }
             .fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .top, spacing: 14) {
-                Card(title: "Top apps", symbol: "square.grid.2x2") { TopApps(apps: summary.topApps) }
-                Card(title: "Last 20 minutes", symbol: "text.quote") { HistoryList(history: history) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            footer
+            Label(Confinement.active ? "Murmur is blocked from your photos, the internet and any file you don’t pick."
+                                     : "Murmur couldn’t block its access to files. Quit and reopen it.",
+                  systemImage: Confinement.active ? "lock.fill" : "exclamationmark.triangle.fill")
+                .font(.system(size: 12)).foregroundStyle(Theme.quiet).padding(.top, 8)
         }
-        .animation(.smooth(duration: 0.35), value: summary)
+        .animation(.smooth(duration: 1.1), value: summary)
         .animation(.smooth(duration: 0.35), value: setup.ready)
         .animation(.smooth(duration: 0.25), value: history.entries)
     }
 
     private var hero: some View {
-        VStack(spacing: 12) {
-            Text("Words dictated").font(.system(size: 22, weight: .regular))
-            DotText(text: summary.words.formatted(.number.locale(Locale(identifier: "en_GB"))), dot: 9, gap: 3)
-            Text("Today \((summary.lastDays.last?.words ?? 0).formatted())   ·   This week \(summary.wordsThisWeek.formatted())")
-                .font(.system(size: 15, weight: .medium)).monospacedDigit()
-            if setup.ready {
-                HStack(spacing: 7) {
-                    Circle().fill(Theme.red).frame(width: 7, height: 7)
-                    Text("Tap right Option to dictate, or double-tap for a note").font(.system(size: 12)).foregroundStyle(Theme.quiet)
-                    Button("Open notes", action: openNotes).buttonStyle(PillButton()).padding(.leading, 6)
+        ZStack(alignment: .topLeading) {
+            DotSky(active: active)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("WORDS DICTATED").font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(.white.opacity(0.85))
+                DotNumber(value: Double(summary.words), dot: 8.4, gap: 2.8).padding(.top, 18)
+                Text("\((summary.lastDays.last?.words ?? 0).formatted()) today, \(summary.wordsThisWeek.formatted()) this week")
+                    .font(.system(size: 15, weight: .medium)).monospacedDigit().padding(.top, 14)
+                Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    Button("Open notes", action: openNotes).buttonStyle(PillButton(prominent: true))
+                    if setup.ready {
+                        Text("Tap right Option to talk, twice for a note").font(.system(size: 12, weight: .medium))
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(.black.opacity(0.45), in: .capsule)
+                    }
                 }
             }
+            .padding(20)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 18)
-        .padding(.bottom, 22)
-    }
-
-    private var footer: some View {
-        Label(Confinement.active ? "Murmur is blocked from your photos, the internet and any file you don’t pick."
-                                 : "Murmur couldn’t block its access to files. Quit and reopen it.",
-              systemImage: Confinement.active ? "lock.fill" : "exclamationmark.triangle.fill")
-            .font(.system(size: 12)).foregroundStyle(Theme.quiet)
-            .padding(.top, 6)
+        .clipShape(.rect(cornerRadius: 26, style: .continuous))
     }
 }
 
-struct Caption: View {
-    let text: String
-    init(_ text: String) { self.text = text }
+/// Sweeps up from zero, a little past your speed and back, whenever the window opens.
+private struct Speedometer: View {
+    let speed: Double
+    let openings: Int
+    @State private var needle = 0.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+        Dial(speed: needle)
+            .onChange(of: openings, initial: true) { sweep() }
+            .onChange(of: speed) { sweep(from: needle) }
+    }
+
+    private func sweep(from start: Double = 0) {
+        guard !reduceMotion else { needle = speed; return }
+        var instantly = Transaction()
+        instantly.disablesAnimations = true
+        withTransaction(instantly) { needle = start }
+        // A moment later, so it starts from zero once the window is on screen.
+        Task {
+            try? await Task.sleep(for: .milliseconds(start == 0 ? 250 : 0))
+            withAnimation(.spring(response: 1.15, dampingFraction: 0.6)) { needle = speed }
+        }
     }
 }
 
+/// Speaking speed on a round dial, from 0 to 200 words a minute.
+private struct Dial: View, Animatable {
+    var speed: Double
+    var animatableData: Double {
+        get { speed }
+        set { speed = newValue }
+    }
+
+    var body: some View {
+        ZStack {
+            Circle().fill(Theme.tile)
+            Canvas { canvas, size in
+                let centre = CGPoint(x: size.width / 2, y: size.height / 2)
+                let ticks = 61
+                let reached = min(1, max(0, speed / 200)) * Double(ticks - 1)
+                for i in 0..<ticks {
+                    let angle = Angle.degrees(135 + 270 * Double(i) / Double(ticks - 1)).radians
+                    let long = i.isMultiple(of: 15)
+                    let outer = size.width / 2 - 16, inner = outer - (long ? 18 : 11)
+                    var line = Path()
+                    line.move(to: CGPoint(x: centre.x + cos(angle) * inner, y: centre.y + sin(angle) * inner))
+                    line.addLine(to: CGPoint(x: centre.x + cos(angle) * outer, y: centre.y + sin(angle) * outer))
+                    canvas.stroke(line, with: .color(.white.opacity(Double(i) <= reached ? 1 : 0.18)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                }
+                let angle = Angle.degrees(135 + 270 * min(1, max(0, speed / 200))).radians
+                let reach = size.width / 2 - 46
+                let tip = CGPoint(x: centre.x + cos(angle) * reach, y: centre.y + sin(angle) * reach)
+                canvas.fill(Circle().path(in: CGRect(x: tip.x - 6, y: tip.y - 6, width: 12, height: 12)), with: .color(Theme.red))
+            }
+            VStack(spacing: 10) {
+                DotNumber(value: max(0, speed), dot: 5.4, gap: 1.8)
+                Text("words a minute").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Speaking speed, \(Int(speed)) words a minute")
+    }
+}
+
+/// Each day is a column of dots. They fill in from left to right, and today is red.
 private struct DotChart: View {
     let days: [StatsSummary.Day]
     @State private var hovered: Date?
-    private static let rows = 12
+    @State private var progress = 0.0
 
     var body: some View {
-        let most = max(days.map(\.words).max() ?? 0, 1)
         let shown = days.first { $0.date == hovered } ?? days.last
-        VStack(spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let shown {
-                    Text(shown.date == days.last?.date ? "Today" : shown.date.formatted(.dateTime.weekday(.wide).day().month()))
-                        .font(.system(size: 15, weight: .medium))
-                    Text("\(shown.words.formatted()) words").font(.system(size: 15)).foregroundStyle(Theme.quiet).monospacedDigit()
+                    Text(shown.words.formatted()).font(.system(size: 22, weight: .light)).monospacedDigit().contentTransition(.numericText())
+                    Text(shown.date == days.last?.date ? "words today" : "words on \(shown.date.formatted(.dateTime.weekday(.wide).day().month()))")
+                        .font(.system(size: 13)).foregroundStyle(Theme.quiet)
                 }
-                Spacer()
-                Text("Best day \((days.map(\.words).max() ?? 0).formatted())").font(.system(size: 12)).foregroundStyle(Theme.quiet).monospacedDigit()
             }
-            GeometryReader { geo in
-                let width = geo.size.width / CGFloat(max(days.count, 1))
-                let pitch = geo.size.height / CGFloat(Self.rows)
-                let dot = min(pitch, width) * 0.68
-                Canvas { canvas, size in
-                    for (x, day) in days.enumerated() {
-                        let filled = day.words == 0 ? 0 : max(1, Int((Double(day.words) / Double(most) * Double(Self.rows)).rounded()))
-                        let colour: Color = day.date == days.last?.date ? Theme.red : .white
-                        for row in 0..<Self.rows {
-                            let spot = CGRect(x: (CGFloat(x) + 0.5) * width - dot / 2,
-                                              y: size.height - (CGFloat(row) + 0.5) * pitch - dot / 2, width: dot, height: dot)
-                            let dim = hovered != nil && hovered != day.date
-                            canvas.fill(Circle().path(in: spot),
-                                        with: .color(row < filled ? colour.opacity(dim ? 0.45 : 1) : .white.opacity(0.1)))
+            .animation(.smooth(duration: 0.2), value: hovered)
+            DotColumns(days: days, hovered: hovered, progress: progress)
+                .overlay {
+                    GeometryReader { geo in
+                        Color.clear.contentShape(.rect).onContinuousHover { phase in
+                            guard case .active(let point) = phase, !days.isEmpty else { hovered = nil; return }
+                            let index = Int(point.x / (geo.size.width / CGFloat(days.count)))
+                            let day = days.indices.contains(index) ? days[index].date : nil
+                            if day != hovered { hovered = day }
                         }
                     }
                 }
-                .contentShape(.rect)
-                .onContinuousHover { phase in
-                    guard case .active(let point) = phase else { hovered = nil; return }
-                    let index = Int(point.x / width)
-                    let day = days.indices.contains(index) ? days[index].date : nil
-                    if day != hovered { hovered = day }
-                }
-            }
-            .frame(height: 150)
-            HStack {
-                if let first = days.first { Text(first.date.formatted(.dateTime.day().month())) }
-                Spacer()
-                Text("Today")
-            }
-            .font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.quiet)
+        }
+        .onChange(of: days.isEmpty, initial: true) {
+            if !days.isEmpty { withAnimation(.easeOut(duration: 1.1).delay(0.25)) { progress = 1 } }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Words a day for the last 30 days. Best day \(most.formatted()) words. Today \((days.last?.words ?? 0).formatted()).")
+        .accessibilityLabel("Words a day for the last 30 days. Best day \((days.map(\.words).max() ?? 0).formatted()) words. Today \((days.last?.words ?? 0).formatted()).")
+    }
+}
+
+private struct DotColumns: View, Animatable {
+    let days: [StatsSummary.Day]
+    let hovered: Date?
+    var progress: Double
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        Canvas { canvas, size in
+            let rows = 10
+            let most = Double(max(days.map(\.words).max() ?? 0, 1))
+            let width = size.width / CGFloat(max(days.count, 1)), pitch = size.height / CGFloat(rows)
+            let dot = min(pitch, width) * 0.72
+            for (x, day) in days.enumerated() {
+                let arrived = min(1, max(0, progress * 1.7 - 0.7 * Double(x) / Double(days.count)))
+                let height = day.words == 0 ? 0 : max(1, Double(day.words) / most * Double(rows))
+                let filled = (height * arrived).rounded()
+                let color: Color = day.date == days.last?.date ? Theme.red : .white
+                let dim = hovered != nil && hovered != day.date
+                for row in 0..<rows {
+                    let spot = CGRect(x: (CGFloat(x) + 0.5) * width - dot / 2, y: size.height - (CGFloat(row) + 0.5) * pitch - dot / 2, width: dot, height: dot)
+                    canvas.fill(Circle().path(in: spot), with: .color(Double(row) < filled ? color.opacity(dim ? 0.4 : 1) : .white.opacity(0.07)))
+                }
+            }
+        }
     }
 }
 
 private struct TimeSaved: View {
     let seconds: Double
+
     var body: some View {
         let minutes = Int(seconds / 60)
-        DotText(text: minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m")
-        Spacer(minLength: 0)
-        Caption("Compared with typing at 40 words a minute.")
-    }
-}
-
-private struct Speed: View {
-    let wordsPerMinute: Int
-    var body: some View {
-        DotText(text: "\(wordsPerMinute)")
-        Canvas { canvas, size in
-            let count = 25
-            let pitch = size.width / CGFloat(count)
-            for i in 0..<count {
-                let speed = Double(i) * 200 / Double(count - 1)
-                let on = speed <= Double(wordsPerMinute)
-                let last = on && speed + 200 / Double(count - 1) > Double(wordsPerMinute)
-                canvas.fill(Circle().path(in: CGRect(x: CGFloat(i) * pitch, y: 0, width: 5, height: 5)),
-                            with: .color(last ? Theme.red : .white.opacity(on ? 0.9 : 0.16)))
-            }
+        let ink = TileStyle.paper.ink
+        HStack(alignment: .bottom, spacing: 6) {
+            DotNumber(value: Double(minutes / 60), dot: 6.4, gap: 2.1, color: ink)
+            Text("h").font(.system(size: 20, weight: .light))
         }
-        .frame(height: 5)
-        .accessibilityHidden(true)
+        HStack(alignment: .bottom, spacing: 6) {
+            DotNumber(value: Double(minutes % 60), dot: 6.4, gap: 2.1, color: ink)
+            Text("m").font(.system(size: 20, weight: .light))
+        }
         Spacer(minLength: 0)
-        Caption("Words a minute. Most people type about 40.")
+        Text("against typing at 40 words a minute").font(.system(size: 11)).foregroundStyle(TileStyle.paper.quiet)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 private struct Streak: View {
     let summary: StatsSummary
+
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            DotText(text: "\(summary.streak)")
-            Text(summary.streak == 1 ? "day" : "days").font(.system(size: 15, weight: .medium))
-        }
+        DotNumber(value: Double(summary.streak), dot: 9, gap: 3)
+        Text(summary.streak == 1 ? "day in a row" : "days in a row").font(.system(size: 14, weight: .medium))
+        Spacer(minLength: 0)
         HStack(spacing: 0) {
             ForEach(summary.lastDays.suffix(7)) { day in
-                let today = day.date == summary.lastDays.last?.date
                 VStack(spacing: 5) {
-                    Circle().fill(day.words == 0 ? Theme.faint : today ? Theme.red : .white).frame(width: 9, height: 9)
-                    Text(day.date.formatted(.dateTime.weekday(.narrow)))
-                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.quiet)
+                    Circle().fill(.white.opacity(day.words == 0 ? 0.28 : 1)).frame(width: 10, height: 10)
+                    Text(day.date.formatted(.dateTime.weekday(.narrow))).font(.system(size: 10, design: .monospaced))
                 }
                 .frame(maxWidth: .infinity)
             }
         }
         .accessibilityHidden(true)
-        Spacer(minLength: 0)
-        Caption("Longest: \(summary.longestStreak) \(summary.longestStreak == 1 ? "day" : "days").")
     }
 }
 
@@ -183,7 +239,7 @@ private struct SetupCard: View {
     let setup: Setup
 
     var body: some View {
-        Card(title: "Finish setting up", symbol: "checklist") {
+        Tile(title: "Finish setting up") {
             if setup.modelFailed { Caption("The speech model didn’t load. Run install.sh again.") }
             row("Microphone", "So Murmur can hear you", done: setup.microphone, action: setup.openMicrophone)
             row("Accessibility", "So it can notice Option and Enter, and paste for you",
@@ -197,7 +253,7 @@ private struct SetupCard: View {
             Text(name).fontWeight(.medium)
             Caption(why)
             Spacer()
-            if done { Caption("On") } else { Button("Allow…", action: action).buttonStyle(PillButton()) }
+            if done { Caption("On") } else { Button("Allow…", action: action).buttonStyle(PillButton(prominent: true)) }
         }
     }
 }
@@ -216,8 +272,8 @@ private struct TopApps: View {
                     Text(info.name).font(.system(size: 14, weight: .medium)).lineLimit(1).frame(width: 84, alignment: .leading)
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(.black.opacity(0.25))
-                            Capsule().fill(.white).frame(width: max(5, geo.size.width * app.share))
+                            Capsule().fill(.white.opacity(0.1))
+                            Capsule().fill(index == 0 ? Theme.red : .white).frame(width: max(5, geo.size.width * app.share))
                         }
                     }
                     .frame(height: 5)

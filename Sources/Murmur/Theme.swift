@@ -1,48 +1,108 @@
 import SwiftUI
 
-/// The app's look: a sky that follows the time of day, frosted cards, dot-matrix numbers and one red accent.
+/// Near-black, a mosaic of tiles, round dots, and one red.
 enum Theme {
-    static let red = Color(red: 0.93, green: 0.16, blue: 0.18)
-    static let faint = Color.white.opacity(0.16)
-    static let quiet = Color.white.opacity(0.78)
+    static let ink = Color(white: 0.035)
+    static let tile = Color(white: 0.095)
+    static let paper = Color(red: 0.94, green: 0.94, blue: 0.92)
+    static let red = Color(red: 0.84, green: 0.10, blue: 0.13)
+    static let quiet = Color.white.opacity(0.66)
 
-    /// Kept dark enough at every hour for white text to stay readable.
     static func sky(hour: Int) -> [Color] {
         func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
         return switch hour {
-        case 5..<8: [c(38, 44, 78), c(104, 74, 92), c(128, 84, 78)]      // dawn
-        case 8..<17: [c(26, 58, 104), c(44, 88, 138), c(48, 88, 128)]    // day
-        case 17..<20: [c(28, 30, 66), c(82, 54, 92), c(126, 70, 76)]     // dusk
-        default: [c(6, 8, 16), c(14, 18, 36), c(28, 34, 58)]             // night
+        case 5..<8: [c(52, 40, 84), c(148, 74, 84), c(196, 104, 72)]
+        case 8..<17: [c(16, 58, 128), c(34, 96, 168), c(62, 132, 188)]
+        case 17..<20: [c(38, 28, 82), c(132, 48, 92), c(198, 84, 62)]
+        default: [c(8, 10, 26), c(16, 22, 54), c(34, 40, 86)]
         }
     }
 }
 
-struct Sky: View {
+enum TileStyle {
+    case dark, paper, red
+
+    var fill: Color { switch self { case .dark: Theme.tile; case .paper: Theme.paper; case .red: Theme.red } }
+    var ink: Color { self == .paper ? Color(white: 0.06) : .white }
+    var quiet: Color { switch self { case .dark: Theme.quiet; case .paper: Color(white: 0.06).opacity(0.7); case .red: .white.opacity(0.9) } }
+}
+
+struct Tile<Content: View>: View {
+    let title: String
+    var style = TileStyle.dark
+    @ViewBuilder let content: Content
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        TimelineView(.everyMinute) { context in
-            LinearGradient(colors: Theme.sky(hour: Calendar.current.component(.hour, from: context.date)),
-                           startPoint: .top, endPoint: .bottom)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title.uppercased())
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(style.quiet)
+                .accessibilityAddTraits(.isHeader)
+            content
         }
-        .overlay {
-            Canvas { canvas, size in
-                var dots = Path()
-                for x in stride(from: 9.0, to: size.width, by: 18) {
-                    for y in stride(from: 9.0, to: size.height, by: 18) {
-                        dots.addEllipse(in: CGRect(x: x, y: y, width: 1.5, height: 1.5))
-                    }
-                }
-                canvas.fill(dots, with: .color(.white.opacity(0.07)))
-            }
-        }
-        .ignoresSafeArea()
+        .foregroundStyle(style.ink)
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(style.fill, in: .rect(cornerRadius: 26, style: .continuous))
+        .scaleEffect(hovering && !reduceMotion ? 1.012 : 1)
+        .animation(.spring(response: 0.3, dampingFraction: 0.65), value: hovering)
+        .onHover { hovering = $0 }
     }
 }
 
+struct Caption: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct PillButton: ButtonStyle {
+    var prominent = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(prominent ? Color.black : .white)
+            .padding(.horizontal, 13).padding(.vertical, 7)
+            .background(prominent ? AnyShapeStyle(Theme.paper) : AnyShapeStyle(.white.opacity(0.12)), in: .capsule)
+            .contentShape(.capsule)
+            .opacity(isEnabled ? 1 : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.55), value: configuration.isPressed)
+    }
+}
+
+/// Tiles rise into place one after another when a page first opens.
+struct Entrance: ViewModifier {
+    let order: Int
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 22)
+            .onAppear {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.78).delay(Double(order) * 0.05)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func entrance(_ order: Int) -> some View { modifier(Entrance(order: order)) }
+}
+
+/// Text drawn from round dots on a 5 by 7 grid.
 struct DotText: View {
     let text: String
     var dot: CGFloat = 4
     var gap: CGFloat = 1.4
+    var color = Color.white
 
     private static let glyphs: [Character: [String]] = [
         "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
@@ -82,7 +142,7 @@ struct DotText: View {
                     path.addEllipse(in: CGRect(x: 1 + CGFloat(x) * pitch, y: 1 + CGFloat(y) * pitch, width: dot, height: dot))
                 }
             }
-            canvas.fill(path, with: .color(.white))
+            canvas.fill(path, with: .color(color))
         }
         .frame(width: max(0, CGFloat(columns.count) * pitch - gap) + 3, height: 7 * pitch - gap + 3) // room so edge dots aren't cut
         .accessibilityElement()
@@ -90,32 +150,18 @@ struct DotText: View {
     }
 }
 
-struct Card<Content: View>: View {
-    let title: String
-    let symbol: String
-    @ViewBuilder let content: Content
+/// A dotted number that counts up to its value.
+struct DotNumber: View, Animatable {
+    var value: Double
+    var dot: CGFloat = 4
+    var gap: CGFloat = 1.4
+    var color = Color.white
+    var format: (Int) -> String = { $0.formatted(.number.locale(Locale(identifier: "en_GB"))) }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label(title.uppercased(), systemImage: symbol)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(Theme.quiet)
-                .accessibilityAddTraits(.isHeader)
-            content
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.black.opacity(0.2), in: .rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.1)) }
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
     }
-}
 
-struct PillButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 11, weight: .medium))
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(.white.opacity(configuration.isPressed ? 0.28 : 0.14), in: .capsule)
-            .contentShape(.capsule)
-    }
+    var body: some View { DotText(text: format(Int(value.rounded())), dot: dot, gap: gap, color: color) }
 }
