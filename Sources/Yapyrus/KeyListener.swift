@@ -25,6 +25,14 @@ final class KeyListener {
         return isRunning
     }
 
+    /// Call when Accessibility is switched off. macOS never revives the old taps, so new ones are made when it's back on.
+    func stop() {
+        for tap in [modifierTap, keyTap].compactMap({ $0 }) { CFMachPortInvalidate(tap) }
+        modifierTap = nil
+        keyTap = nil
+        gesture = KeyGesture()
+    }
+
     func modeChanged() {
         guard let keyTap else { return }
         let needed = mode() != .idle || gesture.isHoldingKey

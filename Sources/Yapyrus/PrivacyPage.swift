@@ -8,7 +8,6 @@ struct PrivacyPage: View {
     @State private var run = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let repository = "https://github.com/adamkhandia123-jpg/yapyrus"
     private static let commit = Bundle.main.object(forInfoDictionaryKey: "YapyrusCommit") as? String
 
     private static let files = [
@@ -99,7 +98,7 @@ struct PrivacyPage: View {
         }
     }
 
-    private static var tree: String { "\(repository)/blob/\(commit ?? "main")" }
+    private static var tree: String { "\(Project.page)/blob/\(commit ?? "main")" }
 
     private func open(_ address: String) {
         NSWorkspace.shared.open(URL(string: address.hasSuffix(".swift") ? address : address.replacingOccurrences(of: "/blob/", with: "/tree/"))!)

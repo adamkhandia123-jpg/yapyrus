@@ -20,6 +20,8 @@ struct SettingsPage: View {
     @AppStorage(Assistant.calendarSetting) private var useCalendar = false
     @State private var localModel: String?
     @State private var looked = false
+    @State private var atLogin = LoginItem.isOn
+    @State private var loginProblem = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -34,6 +36,11 @@ struct SettingsPage: View {
                 if let app = clash.culprit { ClashAdvice(app: app) }
                 Caption("While you’re talking, Enter sends, \(key.name) pastes, and Esc cancels.")
             }
+            Tile(title: "Starting up") {
+                toggle($atLogin, "Open when I log in", loginProblem
+                    ? "macOS didn’t allow that. You can add Yapyrus yourself in System Settings > General > Login Items."
+                    : "So your key works as soon as your Mac starts. It opens quietly in the menu bar.")
+            }
             Tile(title: "Where it appears") {
                 StyleGrid(chosen: $style)
                 Caption(style.detail)
@@ -42,7 +49,7 @@ struct SettingsPage: View {
                 Tile(title: "Speech model") {
                     Choices(options: SpeechModel.allCases.map { ($0, $0.name) }, chosen: $speech)
                     Caption(speech.folder == nil
-                        ? "This one isn’t on your Mac yet. Run ./install.sh --languages from the project folder to add it. English is used until then."
+                        ? "This one isn’t on your Mac yet, so English is used. The guide on GitHub shows how to add it."
                         : speech == .english ? "The most accurate for English." : "English and 24 other European languages.")
                 }
                 Tile(title: "Rewrite with") {
@@ -90,10 +97,20 @@ struct SettingsPage: View {
                     example("\(shownName), volume down", "Also mute, play, pause and next song")
                 }
             }
-            Button("Show the welcome again", action: welcomeAgain).buttonStyle(PillButton()).padding(.top, 6)
+            HStack(spacing: 10) {
+                Button("Show the welcome again", action: welcomeAgain).buttonStyle(PillButton())
+                Button("Report a problem", action: Project.reportProblem).buttonStyle(PillButton())
+            }
+            .padding(.top, 6)
         }
         .onChange(of: speech) { modelChanged() }
         .onChange(of: key) { clash.forget() }
+        .onAppear { atLogin = LoginItem.isOn }
+        .onChange(of: atLogin) {
+            guard atLogin != LoginItem.isOn else { return }
+            loginProblem = !LoginItem.set(atLogin)
+            if loginProblem { atLogin = LoginItem.isOn }
+        }
         .onChange(of: claps) { wakeChanged() }
         .onChange(of: wakeWords) { wakeChanged() }
         .onChange(of: useCalendar) {

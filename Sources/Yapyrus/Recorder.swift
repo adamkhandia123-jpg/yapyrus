@@ -13,23 +13,27 @@ final class Recorder: @unchecked Sendable {
     private var observer: NSObjectProtocol?
     private var samples: [Float] = []
     private var latestLevel: Float = 0
+    private var session = 0
 
     var level: Float { lock.withLock { latestLevel } }
 
     func soFar() -> [Float] { lock.withLock { samples } }
 
-    func start() async throws {
+    func start(session: Int = 0) async throws {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
             queue.async {
+                self.session = session
                 self.lock.withLock { self.samples = []; self.latestLevel = 0 }
                 done.resume(with: Result { try self.startEngine() })
             }
         }
     }
 
-    func stop() async -> [Float] {
+    /// Does nothing if a newer recording has started since, so a late stop can't cut it off.
+    func stop(session: Int = 0) async -> [Float] {
         await withCheckedContinuation { done in
             queue.async {
+                guard self.session == session else { done.resume(returning: []); return }
                 self.stopEngine()
                 done.resume(returning: self.lock.withLock {
                     defer { self.samples = [] }

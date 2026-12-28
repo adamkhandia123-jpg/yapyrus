@@ -178,6 +178,7 @@ private struct Hello: View {
 private struct MicrophoneTest: View {
     @State private var recorder = Recorder()
     @State private var track = LevelTrack()
+    @State private var closed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -192,6 +193,16 @@ private struct MicrophoneTest: View {
             try? await recorder.start()
         }
         .onDisappear { Task { _ = await recorder.stop() } }
+        // Closing the window doesn't count as disappearing, and mustn't leave the microphone on.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
+            closed = true
+            Task { _ = await recorder.stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            guard closed else { return }
+            closed = false
+            Task { try? await recorder.start() }
+        }
     }
 }
 

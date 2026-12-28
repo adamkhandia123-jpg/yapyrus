@@ -563,3 +563,12 @@ struct WakeTests {
         #expect(Command.known("dance for me") == nil)
     }
 }
+
+@Suite struct InstallPlaceTests {
+    @Test func onlyTemporaryPlacesAreRefused() {
+        #expect(InstallPlace.isTemporary("/Volumes/Yapyrus/Yapyrus.app"))
+        #expect(InstallPlace.isTemporary("/private/var/folders/x/AppTranslocation/1/d/Yapyrus.app"))
+        #expect(!InstallPlace.isTemporary("/Applications/Yapyrus.app"))
+        #expect(!InstallPlace.isTemporary("/Users/someone/Applications/Yapyrus.app"))
+    }
+}

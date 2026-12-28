@@ -77,6 +77,7 @@ final class WakeListener: @unchecked Sendable {
     var onSpeech: @MainActor ([Float]) -> Void = { _ in }
     private let queue = DispatchQueue(label: "yapyrus.wake")
     private var engine: AVAudioEngine?
+    private var observer: NSObjectProtocol?
     private var listening = (claps: false, words: false)
 
     func listen(claps: Bool, words: Bool) {
@@ -89,6 +90,8 @@ final class WakeListener: @unchecked Sendable {
     }
 
     private func close() {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         engine = nil
@@ -97,11 +100,14 @@ final class WakeListener: @unchecked Sendable {
     private func open() {
         let engine = AVAudioEngine()
         // The Mac's own microphone, because keeping a headset's on would spoil the sound of music.
-        guard var device = Self.builtInMicrophone(), let unit = engine.inputNode.audioUnit,
-              AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device,
-                                   UInt32(MemoryLayout<AudioDeviceID>.size)) == noErr else { return }
+        // A Mac without one, such as a Mac mini, uses whichever is chosen in System Settings.
+        if var device = Self.builtInMicrophone() {
+            guard let unit = engine.inputNode.audioUnit,
+                  AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device,
+                                       UInt32(MemoryLayout<AudioDeviceID>.size)) == noErr else { return }
+        }
         let format = engine.inputNode.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, let converter = SoundConverter(from: format) else { return }
+        guard format.sampleRate > 0, format.channelCount > 0, let converter = SoundConverter(from: format) else { return }
         var claps = ClapDetector(), speech = SpeechCutter()
         let listening = listening
         engine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
@@ -112,6 +118,15 @@ final class WakeListener: @unchecked Sendable {
         }
         do { try engine.start() } catch { return }
         self.engine = engine
+        // Plugging in headphones can stop it, so start again.
+        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async {
+                guard let engine = self.engine, !engine.isRunning else { return }
+                self.close()
+                self.open()
+            }
+        }
     }
 
     private static func builtInMicrophone() -> AudioDeviceID? {

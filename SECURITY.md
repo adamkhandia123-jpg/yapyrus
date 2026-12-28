@@ -13,6 +13,8 @@ Accessibility is a powerful permission. macOS doesn't offer a smaller one that w
 
 Calendar and reminders are only asked for if you add them to your spoken update.
 
+It opens when you log in only if you switch that on in Settings.
+
 ## What macOS stops it doing
 
 When Yapyrus opens, it puts itself in a sandbox before it does anything else. macOS enforces it, and nothing in the app can undo it until it quits.

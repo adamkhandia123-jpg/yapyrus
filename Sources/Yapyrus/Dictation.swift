@@ -20,6 +20,7 @@ final class Dictation {
     private var sendWhenDone = false
     private var isNote = false { didSet { model.isNote = isNote } }
     private var isHandsFree = false
+    private var heardWords = false
     private var session = 0
     private var reuse = BatchWindowReuseContext()
     /// Held during a dictation so macOS doesn't slow the app down to save power.
@@ -122,14 +123,17 @@ final class Dictation {
         model.phase = .hidden
         panel.present()
 
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+        let permission = AVCaptureDevice.authorizationStatus(for: .audio)
+        guard permission == .authorized else {
             mode = .idle
             show("Allow the microphone, then try again", for: 3)
-            Task { _ = await AVCaptureDevice.requestAccess(for: .audio) }
+            // macOS only asks once. After that, it has to be switched on in System Settings.
+            if permission == .notDetermined { Task { _ = await AVCaptureDevice.requestAccess(for: .audio) } } else { Setup.open("Privacy_Microphone") }
             return
         }
 
-        let startup = Task { try await recorder.start() }
+        heardWords = false
+        let startup = Task { try await recorder.start(session: current) }
         self.startup = startup
         Task {
             try? await Task.sleep(for: .milliseconds(20)) // lets the closed notch draw first, so it can grow
@@ -151,6 +155,11 @@ final class Dictation {
                     if recorder.level > 0.42 { lastSound = .now }
                     if let lastSound { if -lastSound.timeIntervalSinceNow > 1.3 { finish(send: false); return } }
                     else if -start.timeIntervalSinceNow > 6 { cancel(); return }
+                }
+                // Probably started by accident, so don't leave the microphone on.
+                if !heardWords, -start.timeIntervalSinceNow > 60 {
+                    cancel(saying: "Nothing heard, so it stopped")
+                    return
                 }
                 model.tick(since: start)
                 model.follow(NSWorkspace.shared.frontmostApplication)
@@ -178,6 +187,7 @@ final class Dictation {
                 wasQuiet = quiet
                 guard let text = try? await transcriber.transcribe(samples, reuse: reuse),
                       session == current, mode == .listening, !text.isEmpty else { continue }
+                heardWords = true
                 let steady = LiveText.steady(text, previous: previous)
                 previous = text
                 if !isNote, !model.isCommand, Command.isOn, Command.isAddressed(steady) {
@@ -189,11 +199,11 @@ final class Dictation {
         }
     }
 
-    private func cancel() {
+    private func cancel(saying message: String? = nil) {
         mode = .idle
         reuse = BatchWindowReuseContext()
-        close(after: 0)
-        Task { _ = try? await startup?.value; _ = await recorder.stop() }
+        if let message { show(message, for: 2.5) } else { close(after: 0) }
+        Task { [startup, session] in _ = try? await startup?.value; _ = await recorder.stop(session: session) }
     }
 
     private func finish(send: Bool) {
@@ -210,7 +220,7 @@ final class Dictation {
             }
             do {
                 try await startup?.value
-                let samples = await recorder.stop()
+                let samples = await recorder.stop(session: session)
                 let heard = try await transcriber.transcribe(samples, reuse: reuse)
                 let tidy = TidyUp.isOn ? TidyUp.apply(heard) : heard
                 if isHandsFree, tidy.isEmpty { close(after: 0); return }

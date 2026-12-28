@@ -2,6 +2,7 @@
 # Installs Yapyrus: gets the speech model, checks it, builds the app and puts it in Applications.
 #   ./install.sh                Install, or update
 #   ./install.sh --languages    Also get the model for 25 European languages
+#   ./install.sh --languages-only   Just get that model, for the ready-made download
 #   ./install.sh --model-only   Just get the English model
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -38,11 +39,12 @@ get() {
 [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 14 ] || stop "it needs macOS 14 or later."
 
 FROM=https://huggingface.co/FluidInference
-get parakeet-v2 english.sha256 parakeet-tdt-0.6b-v2-coreml "$FROM/parakeet-tdt-0.6b-v2-coreml/resolve/ee09c569f73759e6d44c9bd16766f477b2b36d39" "460 MB"
+[ "${1:-}" = --languages-only ] || get parakeet-v2 english.sha256 parakeet-tdt-0.6b-v2-coreml "$FROM/parakeet-tdt-0.6b-v2-coreml/resolve/ee09c569f73759e6d44c9bd16766f477b2b36d39" "460 MB"
 [ "${1:-}" = --model-only ] && exit 0
-if [ "${1:-}" = --languages ]; then
+if [ "${1:-}" = --languages ] || [ "${1:-}" = --languages-only ]; then
     get parakeet-ultra languages.sha256 parakeet-ultra "$FROM/parakeet-ultra-coreml/resolve/95eaa59a39d4394f047a4dc5cce480388a60d1b6" "630 MB"
 fi
+[ "${1:-}" = --languages-only ] && { echo "Now choose 25 languages in Yapyrus > Settings."; exit 0; }
 
 xcrun --find swift >/dev/null 2>&1 || stop "it needs Xcode 26 or later. Get it from the App Store, open it once, then run this again."
 read -r MAJOR MINOR <<< "$(xcrun swift --version 2>/dev/null | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1 \2/p' | head -1)"

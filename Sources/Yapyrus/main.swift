@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func note() { dictation.startNote() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard isOnlyCopy(), isInstalled() else { return }
         Self.current = self
         NSApp.mainMenu = makeMainMenu()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -68,15 +69,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         setup.refresh(keysRunning: false)
-        if !CommandLine.arguments.contains("--quiet") { window.show() }
+        if !CommandLine.arguments.contains("--quiet"), !openedAtLogin { window.show() }
 
         loadModel()
         listenToWake()
         Task {
             // The welcome asks for these itself, once it has explained them.
             while navigator.welcoming {
-                if AXIsProcessTrusted() { _ = keys.start() }
-                setup.refresh(keysRunning: keys.isRunning)
+                watchKeys()
                 try? await Task.sleep(for: .milliseconds(400))
             }
             if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
@@ -85,17 +85,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !AXIsProcessTrusted() {
                 AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
             }
-            // Starts by itself as soon as each permission is switched on.
+            // Starts by itself as soon as each permission is switched on, and notices if one is switched off.
+            var wasReady = false
             while true {
-                if AXIsProcessTrusted() { _ = keys.start() }
-                setup.refresh(keysRunning: keys.isRunning)
-                if setup.microphone, setup.accessibility {
+                watchKeys()
+                let ready = setup.microphone && setup.accessibility
+                if ready, !wasReady {
                     NSLog("Yapyrus: ready, confined: \(Confinement.active)")
-                    break
+                    listenToWake()
                 }
-                try? await Task.sleep(for: .seconds(1))
+                wasReady = ready
+                try? await Task.sleep(for: .seconds(ready ? 3 : 1), tolerance: .seconds(1))
             }
         }
+    }
+
+    private func watchKeys() {
+        if AXIsProcessTrusted() { _ = keys.start() } else if keys.isRunning { keys.stop() }
+        setup.refresh(keysRunning: keys.isRunning)
+    }
+
+    /// Two copies would both hear the key, and paste everything twice.
+    private func isOnlyCopy() -> Bool {
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            // The helper that reads recordings has no windows, and doesn't count.
+            .filter { $0 != .current && !$0.isTerminated && $0.activationPolicy != .prohibited }
+        guard let other = others.first?.bundleURL else { return true }
+        NSWorkspace.shared.openApplication(at: other, configuration: .init()) { _, _ in exit(0) }
+        return false
+    }
+
+    /// Permissions given to a copy inside the download would be lost when it's ejected.
+    private func isInstalled() -> Bool {
+        guard InstallPlace.isTemporary(Bundle.main.bundlePath) else { return true }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = "Move Yapyrus to Applications first"
+        alert.informativeText = "In the Yapyrus window, drag Yapyrus onto the Applications folder. Then open it from Applications."
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+        NSApp.terminate(nil)
+        return false
+    }
+
+    private var openedAtLogin: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     /// Off unless it's been switched on, and never while dictating, locked or with the display asleep.
@@ -148,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(withTitle: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
+        menu.addItem(withTitle: "Report a Problem…", action: #selector(reportProblem), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit Yapyrus", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
@@ -194,9 +231,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.show()
     }
 
+    @objc private func reportProblem() { Project.reportProblem() }
     @objc private func openNotes() { notesWindow.show() }
     @objc private func openYapyrus() { window.show() }
     @objc private func copyLast() { if let last = history.entries.first { Paster.copy(last.text) } }
+}
+
+enum InstallPlace {
+    /// Inside a disk image, or the hidden folder macOS runs a downloaded app from before it's been moved.
+    static func isTemporary(_ path: String) -> Bool { path.hasPrefix("/Volumes/") || path.contains("/AppTranslocation/") }
+}
+
+enum Project {
+    static let page = "https://github.com/adamkhandia123-jpg/yapyrus"
+    /// Opens the form in your browser. Nothing is sent by Yapyrus.
+    static func reportProblem() { NSWorkspace.shared.open(URL(string: page + "/issues/new/choose")!) }
 }
 
 /// `Yapyrus --transcribe file.wav` prints the text, to check the model without the microphone.

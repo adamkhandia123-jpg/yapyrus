@@ -50,7 +50,7 @@ You need a Mac with Apple silicon and macOS 14 or later. Rewriting and answers w
 1. Get **Yapyrus.dmg** from the [latest release](https://github.com/adamkhandia123-jpg/yapyrus/releases/latest). It's about 460 MB because the speech model is inside.
 2. Open it and drag **Yapyrus** onto **Applications**.
 3. Open Yapyrus from Applications. macOS will say it can't check the app, because it isn't notarised by Apple (that needs a paid developer account). Click **Done**.
-4. Go to **System Settings > Privacy & Security**, scroll down, and click **Open Anyway** next to Yapyrus. Only do this if you downloaded it from this page.
+4. Go to **System Settings > Privacy & Security**, scroll down, and click **Open Anyway** next to Yapyrus, then confirm. Only do this if you downloaded it from this page.
 
 The welcome takes you through the rest.
 
@@ -64,7 +64,7 @@ cd yapyrus
 ./install.sh
 ```
 
-Add `--languages` for the 25-language model, another 630 MB.
+Add `--languages` for the 25-language model, another 630 MB. If you used the download instead, `./install.sh --languages-only` adds that model without building anything.
 
 ### Or let an AI agent do it
 
@@ -93,6 +93,8 @@ Don't use sudo, and don't turn off any macOS protection.
 
 | Problem | Fix |
 |---|---|
+| It says to move it to Applications first | You opened it inside the download window. Drag it onto Applications, then open it from there. |
+| It isn't there after a restart | Turn on Settings > Open when I log in. |
 | Tapping Option does nothing | In System Settings > Privacy & Security > Accessibility, switch Yapyrus off and on again. |
 | It stopped working after an update | Without an Apple developer certificate, macOS treats each version as a new app. Remove Yapyrus from the Accessibility list, open it again and allow it. |
 | Something else opens when you tap the key | Settings > Your key shows which app it is. For Claude, go to its Settings > Desktop app and turn off **Quick access shortcut**. Or choose a different key in Yapyrus. |
