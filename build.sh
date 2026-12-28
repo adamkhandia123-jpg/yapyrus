@@ -41,7 +41,7 @@ P
 # Tells Siri and Shortcuts what Yapyrus can do.
 LISTS=$(mktemp -d)
 find "$PWD/Sources/Yapyrus" -name '*.swift' > "$LISTS/sources"
-find "$PWD/.build/out/Intermediates.noindex/Yapyrus.build/Release/Yapyrus-p.build" -name '*.swiftconstvalues' > "$LISTS/values"
+find "$PWD/.build/out/Intermediates.noindex/Yapyrus.build/Release/Yapyrus-p.build" -name '*.swiftconstvalues' > "$LISTS/values" 2>/dev/null || true
 xcrun appintentsmetadataprocessor --output "$APP/Contents/Resources" --module-name Yapyrus --bundle-identifier local.yapyrus.app \
     --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" --sdk-root "$(xcrun --show-sdk-path)" \
     --xcode-version "$(xcodebuild -version | awk '/Build/{print $3}')" --platform-family macOS --deployment-target 14.0 \

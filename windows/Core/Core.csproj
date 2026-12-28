@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>Yapyrus</RootNamespace><AssemblyName>Yapyrus.Core</AssemblyName></PropertyGroup>
+  <ItemGroup><PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" /></ItemGroup>
+</Project>
