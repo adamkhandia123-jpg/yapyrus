@@ -572,3 +572,18 @@ struct WakeTests {
         #expect(!InstallPlace.isTemporary("/Users/someone/Applications/Yapyrus.app"))
     }
 }
+
+@MainActor @Suite struct NotesPageTests {
+    @Test func dealsNotesAcrossColumnsInOrder() {
+        let notes = ["a", "b", "c", "d", "e"].map { Note(text: $0) }
+        #expect(NotesPage.deal(notes, into: 2).map { $0.map(\.text) } == [["a", "c", "e"], ["b", "d"]])
+        #expect(NotesPage.deal(notes, into: 0).count == 1)
+        #expect(NotesPage.deal([], into: 3) == [[], [], []])
+    }
+
+    @Test func pagesOnlyGrowWhenThereIsRoom() {
+        #expect(Room(size: CGSize(width: 860, height: 640)).scale == 1)
+        #expect(Room(size: CGSize(width: 1728, height: 1080)).scale > 1.2)
+        #expect(Room(size: CGSize(width: 5000, height: 4000)).scale == 1.8)
+    }
+}

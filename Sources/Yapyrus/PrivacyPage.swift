@@ -7,6 +7,7 @@ struct PrivacyPage: View {
     @State private var shown = 0
     @State private var run = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.room) private var room
 
     private static let commit = Bundle.main.object(forInfoDictionaryKey: "YapyrusCommit") as? String
 
@@ -37,7 +38,7 @@ struct PrivacyPage: View {
                                 Spacer()
                                 Text(!done ? "Trying…" : check.blocked ? "Blocked" : "Not blocked").font(.system(size: 13)).foregroundStyle(Theme.quiet)
                             }
-                            .padding(.vertical, 7)
+                            .padding(.vertical, room.isWide ? 12 * room.scale : 7)
                             .opacity(done ? 1 : 0.4)
                             .accessibilityElement(children: .combine)
                         }
@@ -49,12 +50,12 @@ struct PrivacyPage: View {
                     Tile(title: "Blocked", style: checks.allSatisfy(\.blocked) ? .paper : .red) {
                         let blocked = checks.prefix(shown).filter(\.blocked).count
                         HStack(alignment: .bottom, spacing: 10) {
-                            DotNumber(value: Double(blocked), dot: 9, gap: 3, color: checks.allSatisfy(\.blocked) ? TileStyle.paper.ink : .white)
+                            DotNumber(value: Double(blocked), dot: 9 * room.scale, gap: 3 * room.scale, color: checks.allSatisfy(\.blocked) ? TileStyle.paper.ink : .white)
                             Text("of \(checks.count)").font(.system(size: 20, weight: .light))
                         }
                         Spacer(minLength: 0)
                     }
-                    .frame(height: 150)
+                    .frame(height: 150 * room.scale)
                     Tile(title: "What it is allowed") {
                         allowed("Microphone", Wake.onClaps || Wake.onWords ? "On, because you chose to wake it by sound. It’s checked on this Mac and thrown away, and it rests when your Mac is locked." : "Only while you’re dictating.")
                         if UserDefaults.standard.bool(forKey: Assistant.calendarSetting) { allowed("Calendar and reminders", "Read for your spoken update.") }
@@ -64,28 +65,11 @@ struct PrivacyPage: View {
                     }
                 }
                 .frame(width: 330)
+                if room.isWide { code }
             }
+            .frame(minHeight: room.isWide ? room.size.height - 290 : nil)
             .fixedSize(horizontal: false, vertical: true)
-            Tile(title: "Read the code") {
-                VStack(spacing: 0) {
-                    ForEach(Self.files, id: \.0) { file, what in
-                        Button { open("\(Self.tree)/Sources/Yapyrus/\(file)") } label: {
-                            HStack(spacing: 14) {
-                                Text(file).font(.system(size: 13, weight: .medium, design: .monospaced)).frame(width: 170, alignment: .leading)
-                                Caption(what)
-                                Spacer(minLength: 0)
-                                Image(systemName: "arrow.up.right").font(.system(size: 11)).foregroundStyle(Theme.quiet)
-                            }
-                            .padding(.vertical, 8).contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                HStack(spacing: 12) {
-                    Button("Open on GitHub") { open(Self.tree) }.buttonStyle(PillButton(prominent: true))
-                    if let commit = Self.commit { Caption("These links show the exact code this copy was built from: \(commit.prefix(7)).") }
-                }
-            }
+            if !room.isWide { code }
         }
         .task(id: run) {
             shown = 0
@@ -96,6 +80,29 @@ struct PrivacyPage: View {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { shown = index + 1 }
             }
         }
+    }
+
+    private var code: some View {
+            Tile(title: "Read the code") {
+                VStack(spacing: 0) {
+                    ForEach(Self.files, id: \.0) { file, what in
+                        Button { open("\(Self.tree)/Sources/Yapyrus/\(file)") } label: {
+                            HStack(spacing: 14) {
+                                Text(file).font(.system(size: 13, weight: .medium, design: .monospaced)).frame(width: 170, alignment: .leading)
+                                Caption(what)
+                                Spacer(minLength: 0)
+                                Image(systemName: "arrow.up.right").font(.system(size: 11)).foregroundStyle(Theme.quiet)
+                            }
+                            .padding(.vertical, room.isWide ? 15 * room.scale : 8).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                HStack(spacing: 12) {
+                    Button("Open on GitHub") { open(Self.tree) }.buttonStyle(PillButton(prominent: true))
+                    if let commit = Self.commit { Caption("These links show the exact code this copy was built from: \(commit.prefix(7)).") }
+                }
+            }
     }
 
     private static var tree: String { "\(Project.page)/blob/\(commit ?? "main")" }

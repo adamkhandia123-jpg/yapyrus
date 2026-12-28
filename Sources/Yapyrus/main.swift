@@ -22,7 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var dictation = Dictation(model: model, panel: panel, transcriber: transcriber, history: history, notes: notes, words: words, assistant: assistant)
     private lazy var window = MainWindow(store: store, navigator: navigator) { [unowned self] in
         MainView(navigator: navigator, store: store, setup: setup, clash: clash, history: history, words: words, files: files, notes: notes,
-                 openNotes: { [unowned self] in notesWindow.show() },
+                 floatNotes: { [unowned self] in notesWindow.show() },
+                 sayNote: { [unowned self] in dictation.startNote() },
                  modelChanged: { [unowned self] in loadModel() },
                  wakeChanged: { [unowned self] in listenToWake() },
                  brief: { [unowned self] in dictation.brief() })

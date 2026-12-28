@@ -95,6 +95,18 @@ struct Entrance: ViewModifier {
     }
 }
 
+/// How much room a page has, so it can fill a big window instead of floating in the middle.
+struct Room: Equatable {
+    var size = CGSize(width: 960, height: 820)
+    /// Everything on the home page grows by this much.
+    var scale: CGFloat { min(1.8, max(1, min((size.width - 48) / 992, (size.height - 120) / 760))) }
+    var isWide: Bool { size.width >= 1240 }
+}
+
+extension EnvironmentValues {
+    @Entry var room = Room()
+}
+
 extension View {
     func entrance(_ order: Int) -> some View { modifier(Entrance(order: order)) }
 }

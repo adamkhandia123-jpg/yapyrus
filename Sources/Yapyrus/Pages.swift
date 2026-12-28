@@ -8,7 +8,7 @@ struct PageTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.system(size: 40, weight: .light))
-            Text(detail).font(.system(size: 14)).foregroundStyle(Theme.quiet).frame(maxWidth: 520, alignment: .leading)
+            Text(detail).font(.system(size: 14)).foregroundStyle(Theme.quiet).frame(maxWidth: 820, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, 10)
@@ -42,10 +42,13 @@ struct WordsPage: View {
     @State private var type = ""
     @State private var does = false
     @State private var problem: String?
+    @Environment(\.room) private var room
 
     var body: some View {
         VStack(spacing: 14) {
             PageTitle(title: "Words", detail: "Fix a name it gets wrong, say a short phrase to type something longer, or make a command of your own.")
+            let side = room.isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 12)) : AnyLayout(VStackLayout(spacing: 14))
+            side {
             Tile(title: "Add") {
                 Choices(options: [(false, "Type something"), (true, "Do something")], chosen: $does)
                 HStack(alignment: .bottom, spacing: 12) {
@@ -56,14 +59,33 @@ struct WordsPage: View {
                         .disabled(say.isEmpty || type.isEmpty)
                 }
                 if let problem { Text(problem).font(.system(size: 13, weight: .medium)) }
-                else if does { Caption("Write it the way you’d say it, without the name. Join up to five things with “and”. All the commands are in Settings.") }
+                else if does || !room.isWide { if does { Caption("Write it the way you’d say it, without the name. Join up to five things with “and”. All the commands are in Settings.") } }
+                if room.isWide {
+                    Rectangle().fill(.white.opacity(0.1)).frame(height: 1).padding(.vertical, 6)
+                    Text("Ideas to start from").font(.system(size: 20, weight: .light))
+                    VStack(spacing: 0) {
+                        ForEach(Self.ideas, id: \.say) { idea in
+                            Button { does = idea.does; say = idea.say; type = idea.type } label: {
+                                HStack(spacing: 12) {
+                                    Text(idea.say).font(.system(size: 15, weight: .medium)).frame(width: 150, alignment: .leading)
+                                    Image(systemName: idea.does ? "bolt.fill" : "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.quiet).frame(width: 14)
+                                    Text(idea.type).font(.system(size: 14)).foregroundStyle(Theme.quiet).lineLimit(1)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "plus").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.quiet)
+                                }
+                                .padding(.vertical, 11 * room.scale).contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
             Tile(title: "Your words") {
                 if words.entries.isEmpty { Caption("Nothing added yet.") }
                 VStack(spacing: 0) {
                     ForEach(words.entries) { entry in
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(entry.say).fontWeight(.medium).frame(width: 220, alignment: .leading)
+                            Text(entry.say).fontWeight(.medium).frame(width: 180, alignment: .leading)
                             Image(systemName: entry.isCommand == true ? "bolt.fill" : "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.quiet)
                                 .accessibilityLabel(entry.isCommand == true ? "does" : "types")
                             Text(entry.type).lineLimit(3)
@@ -76,11 +98,23 @@ struct WordsPage: View {
                     }
                 }
             }
+            .frame(minHeight: room.isWide ? room.size.height - 290 : nil)
+            }
         }
         .animation(.smooth(duration: 0.25), value: words.entries)
         .animation(.smooth(duration: 0.2), value: does)
         .onChange(of: does) { problem = nil }
     }
+
+    private static let ideas: [(say: String, type: String, does: Bool)] = [
+        ("my email", "name@example.com", false),
+        ("sign off", "Thanks, and speak soon.", false),
+        ("on my way", "On my way now, there in ten minutes.", false),
+        ("movie time", "open TV and make it full screen", true),
+        ("work mode", "put Safari on the left and Notes on the right", true),
+        ("quiet please", "mute", true),
+        ("fresh page", "new tab", true),
+    ]
 
     private func add() {
         guard !say.isEmpty, !type.isEmpty else { return }
@@ -102,6 +136,7 @@ struct FilesPage: View {
     @State private var hovering = false
     @State private var copied = false
     @State private var saved = false
+    @Environment(\.room) private var room
 
     var body: some View {
         VStack(spacing: 14) {
@@ -147,13 +182,13 @@ struct FilesPage: View {
 
     private func drop(message: String?) -> some View {
         VStack(spacing: 18) {
-            DotWave(lively: hovering).frame(width: 300, height: 84)
-            Text(hovering ? "Let go to start" : "Drop a file here").font(.system(size: 22, weight: .light))
+            DotWave(lively: hovering).frame(width: 300, height: 84).scaleEffect(room.scale).frame(width: 300 * room.scale, height: 84 * room.scale)
+            Text(hovering ? "Let go to start" : "Drop a file here").font(.system(size: 22 * room.scale, weight: .light))
             if let message { Text(message).font(.system(size: 13)).multilineTextAlignment(.center) }
             Button("Choose a file") { choosing = true }.buttonStyle(PillButton(prominent: true))
         }
         .padding(24)
-        .frame(maxWidth: .infinity, minHeight: 330)
+        .frame(maxWidth: .infinity, minHeight: max(330, room.size.height - 290))
         .background(hovering ? Theme.red : Theme.tile, in: .rect(cornerRadius: 26, style: .continuous))
         .scaleEffect(hovering ? 1.015 : 1)
         .contentShape(.rect)

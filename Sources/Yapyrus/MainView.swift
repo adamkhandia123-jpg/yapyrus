@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum Page: String, CaseIterable {
-    case home = "Home", words = "Words", files = "Files", privacy = "Privacy", settings = "Settings"
+    case home = "Home", notes = "Notes", words = "Words", files = "Files", privacy = "Privacy", settings = "Settings"
 
     var index: Double { Double(Self.allCases.firstIndex(of: self)!) }
     var symbol: String {
         switch self {
         case .home: "square.grid.2x2"
+        case .notes: "note.text"
         case .words: "character.book.closed"
         case .files: "waveform"
         case .privacy: "lock"
@@ -32,7 +33,8 @@ struct MainView: View {
     let words: Words
     let files: FileTranscriber
     let notes: Notes
-    let openNotes: () -> Void
+    let floatNotes: () -> Void
+    let sayNote: () -> Void
     let modelChanged: () -> Void
     let wakeChanged: () -> Void
     let brief: () -> Void
@@ -67,7 +69,7 @@ struct MainView: View {
                     ScrollView {
                         content(of: page)
                             .padding(.horizontal, 24).padding(.top, 40).padding(.bottom, 100)
-                            .frame(maxWidth: 1040)
+                            .frame(maxWidth: 1840)
                             .frame(maxWidth: .infinity)
                     }
                     .scrollIndicators(.never)
@@ -83,6 +85,7 @@ struct MainView: View {
                     .padding(.bottom, 20)
             }
             .clipped()
+            .environment(\.room, Room(size: geo.size))
         }
         .onChange(of: navigator.page) { settle() }
         .onAppear { position = navigator.page.index }
@@ -96,7 +99,8 @@ struct MainView: View {
 
     @ViewBuilder private func content(of page: Page) -> some View {
         switch page {
-        case .home: HomePage(store: store, setup: setup, clash: clash, history: history, active: navigator.page == .home, openings: navigator.openings, openNotes: openNotes)
+        case .home: HomePage(store: store, setup: setup, clash: clash, history: history, active: navigator.page == .home, openings: navigator.openings) { navigator.page = .notes }
+        case .notes: NotesPage(notes: notes, record: sayNote, float: floatNotes)
         case .words: WordsPage(words: words)
         case .files: FilesPage(files: files, notes: notes)
         case .privacy: PrivacyPage()

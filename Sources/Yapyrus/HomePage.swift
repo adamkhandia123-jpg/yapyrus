@@ -10,7 +10,12 @@ struct HomePage: View {
     let openings: Int
     let openNotes: () -> Void
 
+    @Environment(\.room) private var room
+
     private var summary: StatsSummary { store.summary }
+    private var k: CGFloat { room.scale }
+    /// What's left of a tall window for the last row.
+    private var rest: CGFloat { max(0, room.size.height - 140 - 510 * k - 24 - 52) }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -20,19 +25,20 @@ struct HomePage: View {
             }
             HStack(spacing: 12) {
                 hero.entrance(0)
-                Speedometer(speed: Double(summary.wordsPerMinute), openings: openings).frame(width: 260, height: 260).entrance(1)
+                Speedometer(speed: Double(summary.wordsPerMinute), openings: openings).frame(width: 260 * k, height: 260 * k).entrance(1)
             }
-            .frame(height: 260)
+            .frame(height: 260 * k)
             HStack(spacing: 12) {
                 Tile(title: "Last 30 days") { DotChart(days: summary.lastDays) }.entrance(2)
-                Tile(title: "Streak", style: .red) { Streak(summary: summary) }.frame(width: 176).entrance(3)
-                Tile(title: "Time saved", style: .paper) { TimeSaved(seconds: summary.secondsSaved) }.frame(width: 176).entrance(4)
+                Tile(title: "Streak", style: .red) { Streak(summary: summary) }.frame(width: 176 * k).entrance(3)
+                Tile(title: "Time saved", style: .paper) { TimeSaved(seconds: summary.secondsSaved) }.frame(width: 176 * k).entrance(4)
             }
-            .frame(height: 250)
-            HStack(alignment: .top, spacing: 12) {
+            .frame(height: 250 * k)
+            HStack(spacing: 12) {
                 Tile(title: "Top apps") { TopApps(apps: summary.topApps) }.entrance(5)
                 Tile(title: "Last 20 minutes") { HistoryList(history: history) }.entrance(6)
             }
+            .frame(minHeight: rest)
             .fixedSize(horizontal: false, vertical: true)
             Label(Confinement.active ? "Yapyrus is blocked from your photos, the internet and any file you don’t pick. See for yourself in Privacy."
                                      : "Yapyrus couldn’t block its access to files. Quit and reopen it.",
@@ -49,10 +55,10 @@ struct HomePage: View {
         ZStack(alignment: .topLeading) {
             DotSky(active: active)
             VStack(alignment: .leading, spacing: 0) {
-                Text("WORDS DICTATED").font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(.white.opacity(0.85))
-                DotNumber(value: Double(summary.words), dot: 8.4, gap: 2.8).padding(.top, 18)
+                Text("WORDS DICTATED").font(.system(size: 11 * min(k, 1.25), weight: .medium, design: .monospaced)).foregroundStyle(.white.opacity(0.85))
+                DotNumber(value: Double(summary.words), dot: 8.4 * k, gap: 2.8 * k).padding(.top, 18 * k)
                 Text("\((summary.lastDays.last?.words ?? 0).formatted()) today, \(summary.wordsThisWeek.formatted()) this week")
-                    .font(.system(size: 15, weight: .medium)).monospacedDigit().padding(.top, 14)
+                    .font(.system(size: 15 * k, weight: .medium)).monospacedDigit().padding(.top, 14 * k)
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     Button("Open notes", action: openNotes).buttonStyle(PillButton(prominent: true))
@@ -63,7 +69,7 @@ struct HomePage: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(20 * k)
         }
         .clipShape(.rect(cornerRadius: 26, style: .continuous))
     }
@@ -98,12 +104,14 @@ private struct Speedometer: View {
 /// Speaking speed on a round dial, from 0 to 200 words a minute.
 private struct Dial: View, Animatable {
     var speed: Double
+    @Environment(\.room) private var room
     var animatableData: Double {
         get { speed }
         set { speed = newValue }
     }
 
     var body: some View {
+        let k = room.scale
         ZStack {
             Circle().fill(Theme.tile)
             Canvas { canvas, size in
@@ -113,20 +121,20 @@ private struct Dial: View, Animatable {
                 for i in 0..<ticks {
                     let angle = Angle.degrees(135 + 270 * Double(i) / Double(ticks - 1)).radians
                     let long = i.isMultiple(of: 15)
-                    let outer = size.width / 2 - 16, inner = outer - (long ? 18 : 11)
+                    let outer = size.width / 2 - 16 * k, inner = outer - (long ? 18 : 11) * k
                     var line = Path()
                     line.move(to: CGPoint(x: centre.x + cos(angle) * inner, y: centre.y + sin(angle) * inner))
                     line.addLine(to: CGPoint(x: centre.x + cos(angle) * outer, y: centre.y + sin(angle) * outer))
-                    canvas.stroke(line, with: .color(.white.opacity(Double(i) <= reached ? 1 : 0.18)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    canvas.stroke(line, with: .color(.white.opacity(Double(i) <= reached ? 1 : 0.18)), style: StrokeStyle(lineWidth: 2.5 * k, lineCap: .round))
                 }
                 let angle = Angle.degrees(135 + 270 * min(1, max(0, speed / 200))).radians
-                let reach = size.width / 2 - 46
+                let reach = size.width / 2 - 46 * k
                 let tip = CGPoint(x: centre.x + cos(angle) * reach, y: centre.y + sin(angle) * reach)
-                canvas.fill(Circle().path(in: CGRect(x: tip.x - 6, y: tip.y - 6, width: 12, height: 12)), with: .color(Theme.red))
+                canvas.fill(Circle().path(in: CGRect(x: tip.x - 6 * k, y: tip.y - 6 * k, width: 12 * k, height: 12 * k)), with: .color(Theme.red))
             }
             VStack(spacing: 10) {
-                DotNumber(value: max(0, speed), dot: 5.4, gap: 1.8)
-                Text("words a minute").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                DotNumber(value: max(0, speed), dot: 5.4 * k, gap: 1.8 * k)
+                Text("words a minute").font(.system(size: 12 * k)).foregroundStyle(Theme.quiet)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -139,13 +147,14 @@ private struct DotChart: View {
     let days: [StatsSummary.Day]
     @State private var hovered: Date?
     @State private var progress = 0.0
+    @Environment(\.room) private var room
 
     var body: some View {
         let shown = days.first { $0.date == hovered } ?? days.last
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let shown {
-                    Text(shown.words.formatted()).font(.system(size: 22, weight: .light)).monospacedDigit().contentTransition(.numericText())
+                    Text(shown.words.formatted()).font(.system(size: 22 * room.scale, weight: .light)).monospacedDigit().contentTransition(.numericText())
                     Text(shown.date == days.last?.date ? "words today" : "words on \(shown.date.formatted(.dateTime.weekday(.wide).day().month()))")
                         .font(.system(size: 13)).foregroundStyle(Theme.quiet)
                 }
@@ -203,35 +212,39 @@ private struct DotColumns: View, Animatable {
 
 private struct TimeSaved: View {
     let seconds: Double
+    @Environment(\.room) private var room
 
     var body: some View {
+        let k = room.scale
         let minutes = Int(seconds / 60)
         let ink = TileStyle.paper.ink
         HStack(alignment: .bottom, spacing: 6) {
-            DotNumber(value: Double(minutes / 60), dot: 6.4, gap: 2.1, color: ink)
-            Text("h").font(.system(size: 20, weight: .light))
+            DotNumber(value: Double(minutes / 60), dot: 6.4 * k, gap: 2.1 * k, color: ink)
+            Text("h").font(.system(size: 20 * k, weight: .light))
         }
         HStack(alignment: .bottom, spacing: 6) {
-            DotNumber(value: Double(minutes % 60), dot: 6.4, gap: 2.1, color: ink)
-            Text("m").font(.system(size: 20, weight: .light))
+            DotNumber(value: Double(minutes % 60), dot: 6.4 * k, gap: 2.1 * k, color: ink)
+            Text("m").font(.system(size: 20 * k, weight: .light))
         }
         Spacer(minLength: 0)
-        Text("against typing at 40 words a minute").font(.system(size: 11)).foregroundStyle(TileStyle.paper.quiet)
+        Text("against typing at 40 words a minute").font(.system(size: 11 * min(k, 1.3))).foregroundStyle(TileStyle.paper.quiet)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 private struct Streak: View {
     let summary: StatsSummary
+    @Environment(\.room) private var room
 
     var body: some View {
-        DotNumber(value: Double(summary.streak), dot: 9, gap: 3)
-        Text(summary.streak == 1 ? "day in a row" : "days in a row").font(.system(size: 14, weight: .medium))
+        let k = room.scale
+        DotNumber(value: Double(summary.streak), dot: 9 * k, gap: 3 * k)
+        Text(summary.streak == 1 ? "day in a row" : "days in a row").font(.system(size: 14 * k, weight: .medium))
         Spacer(minLength: 0)
         HStack(spacing: 0) {
             ForEach(summary.lastDays.suffix(7)) { day in
                 VStack(spacing: 5) {
-                    Circle().fill(.white.opacity(day.words == 0 ? 0.28 : 1)).frame(width: 10, height: 10)
+                    Circle().fill(.white.opacity(day.words == 0 ? 0.28 : 1)).frame(width: 10 * k, height: 10 * k)
                     Text(day.date.formatted(.dateTime.weekday(.narrow))).font(.system(size: 10, design: .monospaced))
                 }
                 .frame(maxWidth: .infinity)
@@ -266,6 +279,7 @@ private struct SetupCard: View {
 
 private struct TopApps: View {
     let apps: [StatsSummary.App]
+    @Environment(\.room) private var room
 
     var body: some View {
         if apps.isEmpty { Caption("Apps you dictate into will appear here.") }
@@ -275,7 +289,7 @@ private struct TopApps: View {
                 if index > 0 { Rectangle().fill(.white.opacity(0.1)).frame(height: 1) }
                 HStack(spacing: 10) {
                     Image(nsImage: info.icon).resizable().frame(width: 24, height: 24)
-                    Text(info.name).font(.system(size: 14, weight: .medium)).lineLimit(1).frame(width: 84, alignment: .leading)
+                    Text(info.name).font(.system(size: 14, weight: .medium)).lineLimit(1).frame(width: room.isWide ? 130 : 84, alignment: .leading)
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Capsule().fill(.white.opacity(0.1))
@@ -285,7 +299,7 @@ private struct TopApps: View {
                     .frame(height: 5)
                     Text(app.words.formatted()).font(.system(size: 14)).monospacedDigit().frame(width: 58, alignment: .trailing)
                 }
-                .padding(.vertical, 10)
+                .padding(.vertical, 10 * room.scale)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(info.name), \(app.words.formatted()) words")
             }
@@ -296,11 +310,13 @@ private struct TopApps: View {
 private struct HistoryList: View {
     let history: History
     @State private var showAll = false
+    @Environment(\.room) private var room
     @State private var copied: UUID?
+    private var few: Int { room.scale > 1.15 ? 5 : 3 }
 
     var body: some View {
         if history.entries.isEmpty { Text("Nothing here right now.").font(.system(size: 14)) }
-        ForEach(showAll ? history.entries : Array(history.entries.prefix(3))) { entry in
+        ForEach(showAll ? history.entries : Array(history.entries.prefix(few))) { entry in
             HStack(alignment: .top, spacing: 10) {
                 Image(nsImage: AppInfo.find(entry.appID ?? "").icon).resizable().frame(width: 24, height: 24)
                 VStack(alignment: .leading, spacing: 2) {
@@ -319,7 +335,7 @@ private struct HistoryList: View {
         }
         if !history.entries.isEmpty {
             HStack {
-                if history.entries.count > 3 {
+                if history.entries.count > few {
                     Button(showAll ? "Show fewer" : "Show all \(history.entries.count)") { showAll.toggle() }
                 }
                 Spacer()

@@ -20,82 +20,20 @@ struct SettingsPage: View {
     @AppStorage(Assistant.calendarSetting) private var useCalendar = false
     @State private var localModel: String?
     @State private var looked = false
+    @Environment(\.room) private var room
     @State private var atLogin = LoginItem.isOn
     @State private var loginProblem = false
 
     var body: some View {
         VStack(spacing: 12) {
             PageTitle(title: "Settings", detail: "Changes apply the next time you dictate.")
-            Tile(title: "Your key") {
-                Choices(options: TalkKey.allCases.map { ($0, $0.name.prefix(1).uppercased() + $0.name.dropFirst()) }, chosen: $key)
-                KeyStatus(clash: clash)
-                HStack(spacing: 12) {
-                    Text("Two taps").font(.system(size: 14, weight: .medium))
-                    Choices(options: DoubleTap.allCases.map { ($0, $0.name) }, chosen: $doubleTap)
+            if room.isWide {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(spacing: 12) { keyTile; lookTile; modelTiles; startTile; tidyTile }.fixedSize(horizontal: false, vertical: true)
+                    VStack(spacing: 12) { wakeTile; updateTile; commandTile }.fixedSize(horizontal: false, vertical: true)
                 }
-                if let app = clash.culprit { ClashAdvice(app: app) }
-                Caption("While you’re talking, Enter sends, \(key.name) pastes, and Esc cancels.")
-            }
-            Tile(title: "Starting up") {
-                toggle($atLogin, "Open when I log in", loginProblem
-                    ? "macOS didn’t allow that. You can add Yapyrus yourself in System Settings > General > Login Items."
-                    : "So your key works as soon as your Mac starts. It opens quietly in the menu bar.")
-            }
-            Tile(title: "Where it appears") {
-                StyleGrid(chosen: $style)
-                Caption(style.detail)
-            }
-            HStack(alignment: .top, spacing: 12) {
-                Tile(title: "Speech model") {
-                    Choices(options: SpeechModel.allCases.map { ($0, $0.name) }, chosen: $speech)
-                    Caption(speech.folder == nil
-                        ? "This one isn’t on your Mac yet, so English is used. The guide on GitHub shows how to add it."
-                        : speech == .english ? "The most accurate for English." : "English and 24 other European languages.")
-                }
-                Tile(title: "Rewrite with") {
-                    Choices(options: [("", "Apple")] + LocalAI.allCases.map { ($0.rawValue, $0.name) }, chosen: $rewriteWith)
-                    Caption(rewriteDetail)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            Tile(title: "Wake it by voice") {
-                HStack(alignment: .top, spacing: 14) {
-                    Image(systemName: "mic.slash.fill").font(.system(size: 15)).frame(width: 34, height: 34).background(Theme.paper, in: .circle).foregroundStyle(.black)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("“Siri, wake Yapyrus”").font(.system(size: 14, weight: .medium))
-                        Caption("The private way. Apple’s Siri does the listening, and Yapyrus’s microphone stays off until you call it. "
-                            + "Also try “Siri, Yapyrus update”. To use words of your own, make a shortcut in the Shortcuts app and give it any name.")
-                        Button("Open Shortcuts") { NSWorkspace.shared.open(URL(string: "shortcuts://")!) }.buttonStyle(PillButton()).padding(.top, 4)
-                    }
-                }
-                Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
-                Caption("These two keep the microphone on, so macOS shows its orange dot. Only Apple’s own apps can listen without it. "
-                    + "Everything is checked on this Mac and thrown away, and it rests when your Mac is locked.")
-                toggle($wakeWords, "Say your own wake words", "Then carry on: “\(shownPhrase), what time is it?”")
-                if wakeWords { Field(label: "Wake words", example: Wake.usualPhrase, text: $phrase).frame(maxWidth: 300) }
-                toggle($claps, "Clap twice", "Then just talk. It stops listening when you do.")
-            }
-            Tile(title: "Your update") {
-                toggle($useCalendar, "Include my calendar and reminders", "Adds what’s left today when you say “Wake up, daddy’s home” or “What’s happening today?”")
-                Button("Hear it now", action: brief).buttonStyle(PillButton())
-            }
-            Tile(title: "Tidy-up") {
-                toggle($tidyUp, "Take out ums, stumbles and corrections", "“Um, let’s meet at 2, actually 3” becomes “Let’s meet at 3”. English only.")
-            }
-            Tile(title: "Voice commands") {
-                toggle($commands, "Start with “\(shownName)” to give a command", "Anything it doesn’t recognise is typed as normal. Add commands of your own in Words.")
-                Field(label: "What to call it", example: Command.usualName, text: $name).frame(maxWidth: 300)
-                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
-                    example("\(shownName), open Safari", "Opens an app")
-                    example("\(shownName), put Safari on the left and Notes on the right", "Arranges your windows")
-                    example("\(shownName), click Send", "Presses a button by its name")
-                    example("\(shownName), what’s happening today?", "Tells you about your day, out loud")
-                    example("\(shownName), make this shorter", "Rewrites the text you’ve selected")
-                    example("\(shownName), run Morning Lights", "Runs your own shortcut from the Shortcuts app")
-                    example("\(shownName), search for train times", "Searches the web in your browser")
-                    example("\(shownName), undo that", "Also copy, paste, cut, redo and select all")
-                    example("\(shownName), volume down", "Also mute, play, pause and next song")
-                }
+            } else {
+                keyTile; startTile; lookTile; modelTiles; wakeTile; updateTile; tidyTile; commandTile
             }
             HStack(spacing: 10) {
                 Button("Show the welcome again", action: welcomeAgain).buttonStyle(PillButton())
@@ -121,6 +59,101 @@ struct SettingsPage: View {
             looked = false
             localModel = await LocalAI(rawValue: rewriteWith)?.model()
             looked = true
+        }
+    }
+
+    private var keyTile: some View {
+        Tile(title: "Your key") {
+            Choices(options: TalkKey.allCases.map { ($0, $0.name.prefix(1).uppercased() + $0.name.dropFirst()) }, chosen: $key)
+            KeyStatus(clash: clash)
+            HStack(spacing: 12) {
+                Text("Two taps").font(.system(size: 14, weight: .medium))
+                Choices(options: DoubleTap.allCases.map { ($0, $0.name) }, chosen: $doubleTap)
+            }
+            if let app = clash.culprit { ClashAdvice(app: app) }
+            Caption("While you’re talking, Enter sends, \(key.name) pastes, and Esc cancels.")
+        }
+    }
+
+    private var startTile: some View {
+        Tile(title: "Starting up") {
+            toggle($atLogin, "Open when I log in", loginProblem
+                ? "macOS didn’t allow that. You can add Yapyrus yourself in System Settings > General > Login Items."
+                : "So your key works as soon as your Mac starts. It opens quietly in the menu bar.")
+        }
+    }
+
+    private var lookTile: some View {
+        Tile(title: "Where it appears") {
+            StyleGrid(chosen: $style)
+            Caption(style.detail)
+        }
+    }
+
+    private var modelTiles: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Tile(title: "Speech model") {
+                Choices(options: SpeechModel.allCases.map { ($0, $0.name) }, chosen: $speech)
+                Caption(speech.folder == nil
+                    ? "This one isn’t on your Mac yet, so English is used. The guide on GitHub shows how to add it."
+                    : speech == .english ? "The most accurate for English." : "English and 24 other European languages.")
+            }
+            Tile(title: "Rewrite with") {
+                Choices(options: [("", "Apple")] + LocalAI.allCases.map { ($0.rawValue, $0.name) }, chosen: $rewriteWith)
+                Caption(rewriteDetail)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var wakeTile: some View {
+        Tile(title: "Wake it by voice") {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "mic.slash.fill").font(.system(size: 15)).frame(width: 34, height: 34).background(Theme.paper, in: .circle).foregroundStyle(.black)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("“Siri, wake Yapyrus”").font(.system(size: 14, weight: .medium))
+                    Caption("The private way. Apple’s Siri does the listening, and Yapyrus’s microphone stays off until you call it. "
+                        + "Also try “Siri, Yapyrus update”. To use words of your own, make a shortcut in the Shortcuts app and give it any name.")
+                    Button("Open Shortcuts") { NSWorkspace.shared.open(URL(string: "shortcuts://")!) }.buttonStyle(PillButton()).padding(.top, 4)
+                }
+            }
+            Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
+            Caption("These two keep the microphone on, so macOS shows its orange dot. Only Apple’s own apps can listen without it. "
+                + "Everything is checked on this Mac and thrown away, and it rests when your Mac is locked.")
+            toggle($wakeWords, "Say your own wake words", "Then carry on: “\(shownPhrase), what time is it?”")
+            if wakeWords { Field(label: "Wake words", example: Wake.usualPhrase, text: $phrase).frame(maxWidth: 300) }
+            toggle($claps, "Clap twice", "Then just talk. It stops listening when you do.")
+        }
+    }
+
+    private var updateTile: some View {
+        Tile(title: "Your update") {
+            toggle($useCalendar, "Include my calendar and reminders", "Adds what’s left today when you say “Wake up, daddy’s home” or “What’s happening today?”")
+            Button("Hear it now", action: brief).buttonStyle(PillButton())
+        }
+    }
+
+    private var tidyTile: some View {
+        Tile(title: "Tidy-up") {
+            toggle($tidyUp, "Take out ums, stumbles and corrections", "“Um, let’s meet at 2, actually 3” becomes “Let’s meet at 3”. English only.")
+        }
+    }
+
+    private var commandTile: some View {
+        Tile(title: "Voice commands") {
+            toggle($commands, "Start with “\(shownName)” to give a command", "Anything it doesn’t recognise is typed as normal. Add commands of your own in Words.")
+            Field(label: "What to call it", example: Command.usualName, text: $name).frame(maxWidth: 300)
+            Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
+                example("\(shownName), open Safari", "Opens an app")
+                example("\(shownName), put Safari on the left and Notes on the right", "Arranges your windows")
+                example("\(shownName), click Send", "Presses a button by its name")
+                example("\(shownName), what’s happening today?", "Tells you about your day, out loud")
+                example("\(shownName), make this shorter", "Rewrites the text you’ve selected")
+                example("\(shownName), run Morning Lights", "Runs your own shortcut from the Shortcuts app")
+                example("\(shownName), search for train times", "Searches the web in your browser")
+                example("\(shownName), undo that", "Also copy, paste, cut, redo and select all")
+                example("\(shownName), volume down", "Also mute, play, pause and next song")
+            }
         }
     }
 
