@@ -4,8 +4,17 @@ using NAudio.Wave;
 
 namespace Yapyrus;
 
+/// Somewhere sound comes from. Tests use a recording instead of a microphone.
+interface IMicrophone
+{
+    float Level { get; }
+    void Start();
+    float[] SoFar();
+    float[] Stop();
+}
+
 /// Records the default microphone into memory. Nothing is written to disk.
-sealed class Recorder : IDisposable
+sealed class Recorder : IMicrophone, IDisposable
 {
     readonly object gate = new();
     readonly List<float> samples = [];

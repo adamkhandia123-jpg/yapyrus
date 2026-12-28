@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tries the real thing on a real Windows desktop: presses the key, "speaks" a recording into it, and checks what lands in Notepad.
+       It takes over the keyboard for a minute, so don't type while it runs. -->
+  <PropertyGroup><OutputType>Exe</OutputType><RootNamespace>Yapyrus.Checks</RootNamespace><NoWarn>$(NoWarn);CA1416</NoWarn><ApplicationManifest>../App/app.manifest</ApplicationManifest></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
+    <ProjectReference Include="../App/App.csproj" />
+  </ItemGroup>
+</Project>

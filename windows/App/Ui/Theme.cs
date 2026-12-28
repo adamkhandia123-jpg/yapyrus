@@ -10,7 +10,7 @@ using Avalonia.Threading;
 namespace Yapyrus.Ui;
 
 /// Near-black, a mosaic of tiles, round dots, and one red. The same as on the Mac.
-static class Theme
+static class Paint
 {
     static Color Grey(double white, double alpha = 1) => new((byte)(alpha * 255), (byte)(white * 255), (byte)(white * 255), (byte)(white * 255));
     public static IBrush White(double alpha) => new SolidColorBrush(Grey(1, alpha)).ToImmutable();
@@ -39,7 +39,7 @@ static class Motion
 
     public static Action Run(Visual on, double seconds, Func<double, double> curve, Action<double> change, Action? done = null)
     {
-        if (Theme.Still || TopLevel.GetTopLevel(on) is not { } top) { change(1); done?.Invoke(); return () => { }; }
+        if (Paint.Still || TopLevel.GetTopLevel(on) is not { } top) { change(1); done?.Invoke(); return () => { }; }
         var going = true;
         TimeSpan? start = null;
         void Frame(TimeSpan now)
@@ -59,8 +59,8 @@ static class Motion
 static class Make
 {
     public static TextBlock Text(string text, double size = 14, IBrush? color = null, FontWeight weight = FontWeight.Normal, bool wrap = true) =>
-        new() { Text = text, FontSize = size, Foreground = color ?? Theme.Bright, FontWeight = weight, TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis };
-    public static TextBlock Caption(string text) => Text(text, 12, Theme.Quiet);
+        new() { Text = text, FontSize = size, Foreground = color ?? Paint.Bright, FontWeight = weight, TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis };
+    public static TextBlock Caption(string text) => Text(text, 12, Paint.Quiet);
     public static TextBlock Medium(string text, double size = 14) => Text(text, size, null, FontWeight.Medium);
 
     public static StackPanel Column(double gap, params Control?[] items) => Stack(Orientation.Vertical, gap, items);
@@ -82,36 +82,36 @@ static class Make
 
     public static Border Tile(string title, Control content, IBrush? fill = null)
     {
-        var paper = fill == Theme.Paper;
-        var label = Text(title.ToUpperInvariant(), 11, paper ? Theme.PaperQuiet : fill == Theme.Red ? Theme.White(0.9) : Theme.Quiet, FontWeight.Medium);
-        label.FontFamily = Theme.Mono;
+        var paper = fill == Paint.Paper;
+        var label = Text(title.ToUpperInvariant(), 11, paper ? Paint.PaperQuiet : fill == Paint.Red ? Paint.White(0.9) : Paint.Quiet, FontWeight.Medium);
+        label.FontFamily = Paint.Mono;
         AutomationProperties.SetHeadingLevel(label, 2);
         var body = new DockPanel();
         DockPanel.SetDock(label, Avalonia.Controls.Dock.Top);
         label.Margin = new(0, 0, 0, 12);
         body.Children.Add(label);
         body.Children.Add(content);
-        return new Border { Background = fill ?? Theme.Tile, CornerRadius = new(26), Padding = new(18), Child = body };
+        return new Border { Background = fill ?? Paint.Tile, CornerRadius = new(26), Padding = new(18), Child = body };
     }
 
     public static Pill Button(string text, Action press, bool strong = false) { var p = new Pill(text, strong); p.Click += (_, _) => press(); return p; }
 
     public static Control Title(string title, string detail) =>
-        new StackPanel { Spacing = 8, Margin = new(0, 0, 0, 10), Children = { Text(title, 40, null, FontWeight.Light), new TextBlock { Text = detail, FontSize = 14, Foreground = Theme.Quiet, TextWrapping = TextWrapping.Wrap, MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left } } };
+        new StackPanel { Spacing = 8, Margin = new(0, 0, 0, 10), Children = { Text(title, 40, null, FontWeight.Light), new TextBlock { Text = detail, FontSize = 14, Foreground = Paint.Quiet, TextWrapping = TextWrapping.Wrap, MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Left } } };
 
     public static TextBox Box(string label, string example, string text = "", double size = 14)
     {
         var b = new TextBox
         {
-            Text = text, PlaceholderText = example, PlaceholderForeground = Theme.White(0.5), FontSize = size, Foreground = Theme.Bright, CaretBrush = Theme.Bright,
-            Background = Theme.White(0.07), BorderThickness = new(0), CornerRadius = new(12), Padding = new(12, 8),
+            Text = text, PlaceholderText = example, PlaceholderForeground = Paint.White(0.95), FontSize = size, Foreground = Paint.Bright, CaretBrush = Paint.Bright,
+            Background = Paint.White(0.07), BorderThickness = new(0), CornerRadius = new(12), Padding = new(12, 8),
         };
         AutomationProperties.SetName(b, label);
         return b;
     }
 
     public static Control Field(string label, TextBox box) => Column(6, Caption(label), box);
-    public static Border Line() => new() { Height = 1, Background = Theme.White(0.1) };
+    public static Border Line() => new() { Height = 1, Background = Paint.White(0.1) };
 
     public static Control Switch(string title, string detail, bool on, Action<bool> change)
     {
@@ -131,22 +131,26 @@ sealed class Pill : Button
 {
     protected override Type StyleKeyOverride => typeof(ContentControl);
     readonly bool strong;
+    /// Solid enough to read over a picture.
+    public bool OverPicture { set { if (value) { over = Plate; ((Border)Content!).Background = over; } } }
+    static readonly IBrush Plate = new SolidColorBrush(Color.FromArgb(158, 0, 0, 0)).ToImmutable();
+    IBrush? over;
     public string Label { set => ((TextBlock)((Border)Content!).Child!).Text = value; }
 
-    public Pill(string text, bool strong = false, Control? before = null)
+    public Pill(string text, bool strong = false)
     {
         this.strong = strong;
         Focusable = true;
         Cursor = new(StandardCursorType.Hand);
         HorizontalAlignment = HorizontalAlignment.Left;
-        var label = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.Medium, Foreground = strong ? Brushes.Black : Theme.Bright };
-        Content = new Border { CornerRadius = new(15), Padding = new(13, 7), Background = strong ? Theme.Paper : Theme.White(0.12), Child = before is null ? label : label, RenderTransformOrigin = RelativePoint.Center };
+        var label = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.Medium, Foreground = strong ? Brushes.Black : Paint.Bright };
+        Content = new Border { CornerRadius = new(15), Padding = new(13, 7), Background = strong ? Paint.Paper : Paint.White(0.12), Child = label, RenderTransformOrigin = RelativePoint.Center };
         AutomationProperties.SetName(this, text);
         PropertyChanged += (_, e) =>
         {
             var face = (Border)Content!;
             if (e.Property == IsPressedProperty) face.RenderTransform = IsPressed ? new ScaleTransform(0.94, 0.94) : null;
-            if (e.Property == IsPointerOverProperty || e.Property == IsFocusedProperty) face.Background = this.strong ? Theme.Paper : Theme.White(IsPointerOver || IsKeyboardFocusWithin && IsFocused ? 0.2 : 0.12);
+            if (e.Property == IsPointerOverProperty || e.Property == IsFocusedProperty) face.Background = this.strong ? Paint.Paper : over ?? Paint.White(IsPointerOver || IsKeyboardFocusWithin && IsFocused ? 0.2 : 0.12);
             if (e.Property == IsEnabledProperty) Opacity = IsEnabled ? 1 : 0.4;
         };
     }
@@ -176,9 +180,9 @@ sealed class Flick : Control
     public override void Render(DrawingContext c)
     {
         var all = new Rect(Bounds.Size);
-        c.DrawRectangle(Theme.White(0.2), null, all, 13, 13);
-        using (c.PushOpacity(Math.Clamp(at, 0, 1))) c.DrawRectangle(Theme.Red, null, all, 13, 13);
-        if (IsFocused) c.DrawRectangle(null, new Pen(Theme.White(0.5)), all.Deflate(0.5), 13, 13);
+        c.DrawRectangle(Paint.White(0.2), null, all, 13, 13);
+        using (c.PushOpacity(Math.Clamp(at, 0, 1))) c.DrawRectangle(Paint.Red, null, all, 13, 13);
+        if (IsFocused) c.DrawRectangle(null, new Pen(Paint.White(0.5)), all.Deflate(0.5), 13, 13);
         c.DrawEllipse(Brushes.White, null, new Point(13 + 20 * at, 13), 10, 10);
     }
 }
@@ -188,20 +192,23 @@ sealed class Choices : Border
 {
     public Choices((string Name, bool Picked, Action Pick)[] options)
     {
-        CornerRadius = new(18); Background = Theme.White(0.08); Padding = new(3); HorizontalAlignment = HorizontalAlignment.Left;
-        var highlight = new Border { CornerRadius = new(15), Background = Theme.Paper, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Stretch };
+        CornerRadius = new(18); Background = Paint.White(0.08); Padding = new(3); HorizontalAlignment = HorizontalAlignment.Left;
+        var highlight = new Border { CornerRadius = new(15), Background = Paint.Paper, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Stretch };
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         var picked = Math.Max(0, Array.FindIndex(options, o => o.Picked));
         var buttons = new List<(Button Button, TextBlock Text)>();
         Action stop = () => { };
+        var sliding = false;
         void Show(bool slide)
         {
-            for (var i = 0; i < buttons.Count; i++) buttons[i].Text.Foreground = i == picked ? Brushes.Black : Theme.Bright;
+            for (var i = 0; i < buttons.Count; i++) buttons[i].Text.Foreground = i == picked ? Brushes.Black : Paint.Bright;
             var to = buttons[picked].Button.Bounds;
             double x = highlight.Margin.Left, w = highlight.Width;
+            if (to.Width <= 0) return;
             if (!slide || double.IsNaN(w)) { highlight.Margin = new(to.X, 0, 0, 0); highlight.Width = to.Width; return; }
             stop();
-            stop = Motion.Run(this, 0.45, Motion.Spring, t => { highlight.Margin = new(Math.Max(0, x + (to.X - x) * t), 0, 0, 0); highlight.Width = Math.Max(1, w + (to.Width - w) * t); });
+            sliding = true;
+            stop = Motion.Run(this, 0.45, Motion.Spring, t => { highlight.Margin = new(Math.Max(0, x + (to.X - x) * t), 0, 0, 0); highlight.Width = Math.Max(1, w + (to.Width - w) * t); }, () => sliding = false);
         }
         for (var i = 0; i < options.Length; i++)
         {
@@ -214,7 +221,11 @@ sealed class Choices : Border
             row.Children.Add(b);
         }
         Child = new Panel { Children = { highlight, row } };
-        row.LayoutUpdated += (_, _) => { if (double.IsNaN(highlight.Width)) Show(false); };
+        row.LayoutUpdated += (_, _) =>
+        {
+            var to = buttons[picked].Button.Bounds;
+            if (!sliding && to.Width > 0 && (Math.Abs(highlight.Width - to.Width) > 0.1 || double.IsNaN(highlight.Width) || Math.Abs(highlight.Margin.Left - to.X) > 0.1)) Show(false);
+        };
     }
 }
 
@@ -245,7 +256,7 @@ sealed class DotText : Control
     double dot, gap;
     readonly IBrush color;
 
-    public DotText(double dot, double gap, IBrush? color = null) { this.dot = dot; this.gap = gap; this.color = color ?? Theme.Bright; HorizontalAlignment = HorizontalAlignment.Left; VerticalAlignment = VerticalAlignment.Top; }
+    public DotText(double dot, double gap, IBrush? color = null) { this.dot = dot; this.gap = gap; this.color = color ?? Paint.Bright; HorizontalAlignment = HorizontalAlignment.Left; VerticalAlignment = VerticalAlignment.Top; }
     public string Text { get => text; set { if (text == value) return; text = value; AutomationProperties.SetName(this, value); InvalidateMeasure(); InvalidateVisual(); } }
     public double Number { set => Text = Math.Round(value).ToString("N0", British); }
     public void Size(double dot, double gap) { this.dot = dot; this.gap = gap; InvalidateMeasure(); InvalidateVisual(); }
@@ -272,7 +283,7 @@ sealed class DotSky : Control
 {
     const double Pitch = 13;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
-    static readonly IBrush[] Shades = Enumerable.Range(0, 21).Select(i => Theme.White(i / 20.0)).ToArray();
+    static readonly IBrush[] Shades = Enumerable.Range(0, 21).Select(i => Paint.White(i / 20.0)).ToArray();
     double time;
     Point? pointer;
     public int? Hour;
@@ -285,13 +296,13 @@ sealed class DotSky : Control
         PointerExited += (_, _) => pointer = null;
     }
 
-    public bool Moving { set { if (value && !Theme.Still) timer.Start(); else timer.Stop(); } }
+    public bool Moving { set { if (value && !Paint.Still) timer.Start(); else timer.Stop(); } }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); timer.Stop(); }
 
     public override void Render(DrawingContext c)
     {
         var hour = Hour ?? DateTime.Now.Hour;
-        var sky = Theme.Sky(hour);
+        var sky = Paint.Sky(hour);
         double w = Bounds.Width, h = Bounds.Height;
         c.FillRectangle(new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(0, 1, RelativeUnit.Relative), GradientStops = { new(sky[0], 0), new(sky[1], 0.55), new(sky[2], 1) } }, new Rect(Bounds.Size));
         var night = hour is < 6 or >= 19;
@@ -303,7 +314,7 @@ sealed class DotSky : Control
                 var light = 0.05 + 0.13 * Math.Clamp((x / w - 0.4) * 2, 0, 1);
                 var bite = night ? Math.Sqrt(Math.Pow(x - sunX - sun * 0.5, 2) + Math.Pow(y - sunY + sun * 0.25, 2)) : double.MaxValue;
                 if (far < sun && bite > sun * 0.85) light = 0.95; else if (far < sun * 2) light += 0.2 * (1 - (far - sun) / sun);
-                var wave = h - 14 - 22 * (1 + Math.Sin(x / 46 + time * 0.9)) * (0.6 + 0.4 * Math.Sin(x / 121 - time * 0.4));
+                var wave = h - 14 - Math.Min(30, h * 0.1) * (1 + Math.Sin(x / 46 + time * 0.9)) * (0.6 + 0.4 * Math.Sin(x / 121 - time * 0.4));
                 if (y > wave) light = Math.Max(light, 0.42 + 0.2 * Math.Sin(x / 60 - time));
                 if (night && y < h * 0.6 && (int)(x * 7 + y * 13) % 97 < 3) light = 0.35 + 0.35 * Math.Sin(time * 1.4 + x);
                 if (pointer is { } p) light += 0.7 * Math.Max(0, 1 - Math.Sqrt((x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y)) / 85);

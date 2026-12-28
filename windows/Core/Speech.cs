@@ -48,7 +48,7 @@ public sealed class Transcriber(string folder) : IDisposable
     readonly SemaphoreSlim turn = new(1);
     OfflineRecognizer? recognizer;
 
-    public static string Folder => Path.Combine(AppContext.BaseDirectory, "speech");
+    public static string Folder { get; set; } = Path.Combine(AppContext.BaseDirectory, "speech");
     public bool IsThere => File.Exists(Path.Combine(folder, "encoder.int8.onnx"));
 
     void Load()

@@ -46,7 +46,7 @@ sealed class PanelView : Control
     {
         var step = last == default ? 1 / 60.0 : Math.Min(0.05, (now - last).TotalSeconds);
         last = now;
-        double Toward(double value, double goal, double speed) => Theme.Still ? goal : value + (goal - value) * (1 - Math.Exp(-speed * step));
+        double Toward(double value, double goal, double speed) => Paint.Still ? goal : value + (goal - value) * (1 - Math.Exp(-speed * step));
         open = Toward(open, State.Phase == Phase.Hidden ? 0 : 1, State.Phase == Phase.Hidden ? 18 : 14);
         tall = Toward(tall, State.Words.Length > 0 && State.Phase is Phase.Listening or Phase.Answering or Phase.Transcribing && State.Words.Length > 0 ? 1 : 0, 13);
         var level = State.Phase is Phase.Listening or Phase.Answering ? State.Level() : 0;
@@ -63,7 +63,7 @@ sealed class PanelView : Control
         TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Frame);
     }
 
-    static readonly Typeface Face = new(Theme.Font), Strong = new(Theme.Font, weight: FontWeight.Medium);
+    static readonly Typeface Face = new(Paint.Font), Strong = new(Paint.Font, weight: FontWeight.Medium);
     static TextLayout Line(string text, double size, IBrush color, double width = double.PositiveInfinity, bool strong = false, TextWrapping wrap = TextWrapping.NoWrap) =>
         new(text, strong ? Strong : Face, size, color, TextAlignment.Left, wrap, wrap == TextWrapping.NoWrap ? TextTrimming.CharacterEllipsis : TextTrimming.None, maxWidth: width, lineHeight: size * 1.38);
 
@@ -73,7 +73,7 @@ sealed class PanelView : Control
         var words = text.Split(' ');
         for (var from = 0; ; from += 4)
         {
-            var t = Line(string.Join(' ', words[Math.Min(from, words.Length - 1)..]), size, Theme.Bright, width, wrap: TextWrapping.Wrap);
+            var t = Line(string.Join(' ', words[Math.Min(from, words.Length - 1)..]), size, Paint.Bright, width, wrap: TextWrapping.Wrap);
             if (t.TextLines.Count <= 3 || from + 4 >= words.Length) return t;
         }
     }
@@ -84,7 +84,7 @@ sealed class PanelView : Control
         Phase.Transcribing => State.IsCommand ? "Working on it" : "Finishing", _ => "",
     };
 
-    IBrush Mark => State.Phase is Phase.Pasted or Phase.Sent ? Brushes.White : Theme.Red;
+    IBrush Mark => State.Phase is Phase.Pasted or Phase.Sent ? Brushes.White : Paint.Red;
 
     public override void Render(DrawingContext c)
     {
@@ -102,13 +102,13 @@ sealed class PanelView : Control
         double w = Bounds.Width, h = Bounds.Height, scale = 0.7 + 0.3 * open;
         var words = tall > 0.02 && State.Words.Length > 0 ? Newest(State.Words, 15, 384) : null;
         var extra = words is null ? 0 : (words.Height + 12) * tall;
-        double width = (State.Phase == Phase.Message ? Math.Max(200, Line(State.Message, 13, Theme.Bright, strong: true).Width + 66) : words is null && tall < 0.02 ? 236 : 236 + 188 * tall) * scale;
+        double width = (State.Phase == Phase.Message ? Math.Max(200, Line(State.Message, 13, Paint.Bright, strong: true).Width + 66) : words is null && tall < 0.02 ? 236 : 236 + 188 * tall) * scale;
         double height = (44 + extra) * scale;
         var fromTop = Look != Look.Bottom;
         var box = new Rect((w - width) / 2, fromTop ? 14 * open : h - height - 14 * open, width, height);
         using (c.PushOpacity(Math.Min(1, open * 1.4)))
         {
-            c.DrawRectangle(Brushes.Black, new Pen(Theme.White(0.14)), box, 22, 22, new BoxShadows(new BoxShadow { Blur = 22, OffsetY = 7, Color = Color.FromArgb(110, 0, 0, 0) }));
+            c.DrawRectangle(Brushes.Black, new Pen(Paint.White(0.14)), box, 22, 22, new BoxShadows(new BoxShadow { Blur = 22, OffsetY = 7, Color = Color.FromArgb(110, 0, 0, 0) }));
             using var clip = c.PushClip(new RoundedRect(box, 22));
             Top(c, box.X + 20, box.Y + 22 * scale, box.Width - 40);
             if (words is not null) using (c.PushOpacity(tall)) words.Draw(c, new Point(box.X + 20, box.Y + 44));
@@ -122,12 +122,12 @@ sealed class PanelView : Control
         using (c.PushOpacity(beat)) c.DrawEllipse(Mark, null, new Point(x + 4, y), 4.5, 4.5);
         if (Status is { Length: > 0 } status)
         {
-            var t = Line(status, 13, Theme.Bright, Math.Max(10, width - 20), strong: true);
+            var t = Line(status, 13, Paint.Bright, Math.Max(10, width - 20), strong: true);
             t.Draw(c, new Point(x + 20, y - t.Height / 2));
             return;
         }
         var label = State.IsNote ? "Note" : State.IsCommand ? "Command" : $"{(int)(DateTime.Now - State.Started).TotalMinutes}:{(DateTime.Now - State.Started).Seconds:00}";
-        var time = Line(State.Phase == Phase.Answering ? "" : label, 12, Theme.Quiet);
+        var time = Line(State.Phase == Phase.Answering ? "" : label, 12, Paint.Quiet);
         double right = State.Phase == Phase.Answering ? 0 : Math.Max(30, time.Width) + 12, room = width - 20 - right;
         if (right > 0) time.Draw(c, new Point(x + width - time.Width, y - time.Height / 2));
         var shown = Math.Min(Bars, (int)(room / 5.6));
@@ -142,20 +142,20 @@ sealed class PanelView : Control
     void Orb(DrawingContext c)
     {
         double r = 27 * open, x = Bounds.Width - 44, y = Bounds.Height - 44;
-        if (State.Phase is Phase.Listening or Phase.Answering) c.DrawEllipse(null, new Pen(Theme.Red, 3), new Point(x, y), r + 3 + 11 * smooth, r + 3 + 11 * smooth);
-        c.DrawEllipse(Brushes.Black, new Pen(Theme.White(0.2)), new Point(x, y), r, r);
+        if (State.Phase is Phase.Listening or Phase.Answering) c.DrawEllipse(null, new Pen(Paint.Red, 3), new Point(x, y), r + 3 + 11 * smooth, r + 3 + 11 * smooth);
+        c.DrawEllipse(Brushes.Black, new Pen(Paint.White(0.2)), new Point(x, y), r, r);
         for (var i = 0; i < 5; i++)
         {
             var t = State.Phase == Phase.Transcribing ? 6 + 9 * Math.Abs(Math.Sin(spin * 5 + i * 0.7)) : 5 + 22 * track[Bars - 5 + i];
-            c.DrawRectangle(State.Phase is Phase.Pasted or Phase.Sent ? Theme.Red : Brushes.White, null, new Rect(x - 13 + i * 5.6, y - t * open / 2, 3.4, t * open), 1.7, 1.7);
+            c.DrawRectangle(State.Phase is Phase.Pasted or Phase.Sent ? Paint.Red : Brushes.White, null, new Rect(x - 13 + i * 5.6, y - t * open / 2, 3.4, t * open), 1.7, 1.7);
         }
-        var text = Status.Length > 0 ? Line(Status, 13, Theme.Bright, 300, true) : tall > 0.02 ? Newest(State.Words, 14, 300) : null;
+        var text = Status.Length > 0 ? Line(Status, 13, Paint.Bright, 300, true) : tall > 0.02 ? Newest(State.Words, 14, 300) : null;
         if (text is null) return;
         var width = text.Width + 32;
         var box = new Rect(x - 46 - width, y + 24 - text.Height - 20, width, text.Height + 20);
         using (c.PushOpacity(open))
         {
-            c.DrawRectangle(Brushes.Black, new Pen(Theme.White(0.14)), box, 20, 20);
+            c.DrawRectangle(Brushes.Black, new Pen(Paint.White(0.14)), box, 20, 20);
             text.Draw(c, new Point(box.X + 16, box.Y + 10));
         }
     }
@@ -166,11 +166,11 @@ sealed class PanelView : Control
         using (c.PushOpacity(open))
         {
             var glow = 5 + 9 * smooth;
-            for (var i = 3; i >= 0; i--) using (c.PushOpacity(i == 0 ? 1 : 0.16)) c.DrawRectangle(null, new Pen(Theme.Red, glow * (1 + i * 0.7)), all.Deflate(glow / 2), 8, 8);
-            var text = Status.Length > 0 ? Line(Status, 14, Theme.Bright, 420, true) : tall > 0.02 ? Newest(State.Words, 16, 520) : null;
+            for (var i = 3; i >= 0; i--) using (c.PushOpacity(i == 0 ? 1 : 0.16)) c.DrawRectangle(null, new Pen(Paint.Red, glow * (1 + i * 0.7)), all.Deflate(glow / 2), 8, 8);
+            var text = Status.Length > 0 ? Line(Status, 14, Paint.Bright, 420, true) : tall > 0.02 ? Newest(State.Words, 16, 520) : null;
             if (text is null) return;
             var box = new Rect((all.Width - text.Width) / 2 - 20, all.Height - 74 - text.Height, text.Width + 40, text.Height + 24);
-            c.DrawRectangle(Brushes.Black, new Pen(Theme.White(0.14)), box, 22, 22);
+            c.DrawRectangle(Brushes.Black, new Pen(Paint.White(0.14)), box, 22, 22);
             text.Draw(c, new Point(box.X + 20, box.Y + 12));
         }
     }

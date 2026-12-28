@@ -1,14 +1,59 @@
+# Builds the Windows version and tries it on a real Windows desktop.
 name: Windows
 on:
   push:
     branches: [windows]
     paths: ["windows/**", ".github/workflows/windows.yml"]
-  workflow_dispatch:
 permissions:
-  contents: read
+  contents: write # to leave the pictures and results on a branch called windows-results
 jobs:
   test:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
-      - run: Write-Host "hello from $env:OS"; Get-CimInstance Win32_OperatingSystem | Select-Object Caption; dotnet --version
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/cache@v4
+        with: { path: windows/speech, key: "speech-${{ hashFiles('windows/speech.sha256') }}" }
+      - name: Test the logic
+        run: dotnet test windows/Tests -c Release
+      - name: Build the app and installer
+        run: ./windows/build.ps1 -Installer
+      - name: Try it for real
+        if: always()
+        run: |
+          dotnet build windows/Checks -c Release -o checks
+          ./checks/Checks.exe results windows/speech
+      - name: Install it and open it
+        if: always()
+        shell: pwsh
+        run: |
+          $log = "results/install.txt"
+          Start-Process windows/out/Yapyrus-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Yapyrus\Yapyrus.exe"
+          "installed: $(Test-Path $exe)" | Tee-Object $log
+          "installer size: $([math]::Round((Get-Item windows/out/Yapyrus-Setup.exe).Length / 1MB)) MB" | Tee-Object $log -Append
+          Get-Process Yapyrus -ErrorAction SilentlyContinue | Stop-Process -Force
+          $t = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process $exe -PassThru
+          while (-not $p.MainWindowHandle -and $t.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 50; $p.Refresh() }
+          "window after: $([math]::Round($t.Elapsed.TotalSeconds, 2))s" | Tee-Object $log -Append
+          Start-Sleep 4
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object Drawing.Bitmap $b.Width, $b.Height
+          [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$PWD/results/11-installed.png")
+          $second = Start-Process $exe -PassThru; Start-Sleep 3
+          "second copy closed itself: $($second.HasExited)" | Tee-Object $log -Append
+          Stop-Process -Name Yapyrus -Force; Start-Sleep 1
+          Start-Process "$env:LOCALAPPDATA\Programs\Yapyrus\unins000.exe" '/VERYSILENT' -Wait; Start-Sleep 2
+          "uninstalled: $(-not (Test-Path $exe))" | Tee-Object $log -Append
+      - name: Keep the results
+        if: always()
+        shell: bash
+        run: |
+          cd results && rm -f *.wav *.mp3 *.m4a && git init -q -b windows-results . && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Results for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" windows-results

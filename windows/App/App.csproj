@@ -27,6 +27,7 @@
     <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.0" />
     <ProjectReference Include="../Core/Core.csproj" />
     <InternalsVisibleTo Include="Pictures" />
+    <InternalsVisibleTo Include="Checks" />
     <AvaloniaResource Include="Assets/**" />
   </ItemGroup>
 </Project>
