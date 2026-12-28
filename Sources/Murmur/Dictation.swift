@@ -1,0 +1,183 @@
+import FluidAudio
+import AppKit
+import AVFoundation
+
+/// Runs one dictation from the first key tap to the pasted text.
+@MainActor
+final class Dictation {
+    private let model: PanelModel
+    private let panel: NotchPanel
+    private let recorder = Recorder()
+    private let transcriber: Transcriber
+
+    private(set) var mode: DictationMode = .idle { didSet { if mode != oldValue { onModeChange() } } }
+    var onModeChange: () -> Void = {}
+    private let history: History
+    var onFinished: () -> Void = {}
+    private var sendWhenDone = false
+    private var session = 0
+    private var reuse = BatchWindowReuseContext()
+    /// Held during a dictation so macOS doesn't slow the app down to save power.
+    private var activity: NSObjectProtocol?
+    private var startup: Task<Void, Error>?
+
+    init(model: PanelModel, panel: NotchPanel, transcriber: Transcriber, history: History) {
+        self.model = model
+        self.panel = panel
+        self.transcriber = transcriber
+        self.history = history
+        model.track.source = { [recorder] in CGFloat(recorder.level) }
+    }
+
+    func handle(_ action: KeyAction) {
+        switch (action, mode) {
+        case (.toggle, .idle): begin()
+        case (.toggle, .listening): finish(send: false)
+        case (.send, .listening): finish(send: true)
+        case (.send, .transcribing): sendWhenDone = true
+        case (.cancel, .listening): cancel()
+        default: break
+        }
+    }
+
+    private func begin() {
+        session += 1
+        let current = session
+        mode = .listening
+        sendWhenDone = false
+        reuse = BatchWindowReuseContext()
+        if activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Dictating")
+        }
+        model.phase = .hidden
+        panel.present()
+
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+            mode = .idle
+            show("Allow the microphone, then try again", for: 3)
+            Task { _ = await AVCaptureDevice.requestAccess(for: .audio) }
+            return
+        }
+
+        let startup = Task { try await recorder.start() }
+        self.startup = startup
+        Task {
+            try? await Task.sleep(for: .milliseconds(20)) // lets the closed notch draw first, so it can grow
+            guard session == current, mode == .listening else { return }
+            model.begin(for: NSWorkspace.shared.frontmostApplication)
+            do { try await startup.value } catch {
+                guard session == current, mode == .listening else { return }
+                mode = .idle
+                show("No microphone found", for: 2.5)
+                return
+            }
+            showWordsLive(session: current)
+            let start = Date()
+            while session == current, mode == .listening {
+                model.tick(since: start)
+                model.follow(NSWorkspace.shared.frontmostApplication)
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+
+    /// Keeps re-reading the recording as it grows, so the words appear while you speak.
+    private func showWordsLive(session current: Int) {
+        let reuse = reuse
+        Task {
+            var seen = 0
+            var previous = ""
+            var wasQuiet = false
+            while session == current, mode == .listening {
+                try? await Task.sleep(for: .milliseconds(450))
+                let samples = recorder.soFar()
+                guard session == current, mode == .listening,
+                      samples.count - seen > 4_000, samples.count > 9_600 else { continue }
+                // One more look after you pause confirms the last word; then it rests until you speak.
+                let quiet = !samples[seen...].contains { abs($0) > 0.012 }
+                seen = samples.count
+                if quiet, wasQuiet { continue }
+                wasQuiet = quiet
+                guard let text = try? await transcriber.transcribe(samples, reuse: reuse),
+                      session == current, mode == .listening, !text.isEmpty else { continue }
+                let steady = LiveText.steady(text, previous: previous)
+                previous = text
+                if !steady.isEmpty { model.showLive(TidyUp.isOn ? TidyUp.apply(steady) : steady) }
+            }
+        }
+    }
+
+    private func cancel() {
+        mode = .idle
+        reuse = BatchWindowReuseContext()
+        close(after: 0)
+        Task { _ = try? await startup?.value; _ = await recorder.stop() }
+    }
+
+    private func finish(send: Bool) {
+        mode = .transcribing
+        sendWhenDone = send
+        model.phase = .transcribing
+        let target = NSWorkspace.shared.frontmostApplication
+        model.follow(target)
+
+        Task {
+            defer {
+                mode = .idle
+                reuse = BatchWindowReuseContext() // it holds on to the sound
+            }
+            do {
+                try await startup?.value
+                let samples = await recorder.stop()
+                let heard = try await transcriber.transcribe(samples, reuse: reuse)
+                let text = TidyUp.isOn ? TidyUp.apply(heard) : heard
+                guard !text.isEmpty else { show("Didn’t catch that", for: 1.5); return }
+                history.add(text, appID: target?.bundleIdentifier, appName: target?.localizedName)
+
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == target?.processIdentifier else {
+                    Paster.copy(text)
+                    show("You switched apps. Text copied", for: 3)
+                    return
+                }
+                Paster.paste(text)
+                try? StatsLog.add(DictationRecord(date: .now, words: StatsLog.wordCount(text),
+                                                  seconds: Double(samples.count) / Recorder.sampleRate,
+                                                  appID: target?.bundleIdentifier, appName: target?.localizedName))
+                onFinished()
+                // Give the app time to take the text before pressing Enter.
+                try await Task.sleep(for: .milliseconds(180))
+                let sameApp = NSWorkspace.shared.frontmostApplication?.processIdentifier == target?.processIdentifier
+                if sendWhenDone, sameApp {
+                    Paster.pressReturn()
+                    model.phase = .sent
+                } else {
+                    model.phase = .pasted
+                }
+                close(after: 0.9)
+            } catch {
+                NSLog("Murmur: dictation failed: \(error)")
+                show("Something went wrong. Try again", for: 2.5)
+            }
+        }
+    }
+
+    private func show(_ message: String, for seconds: Double) {
+        model.phase = .message(message)
+        close(after: seconds)
+    }
+
+    private func close(after seconds: Double) {
+        let current = session
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            guard session == current else { return }
+            model.phase = .hidden
+            try? await Task.sleep(for: .milliseconds(600))
+            guard session == current else { return }
+            panel.dismiss()
+            model.forgetWords()
+            if let activity { ProcessInfo.processInfo.endActivity(activity) }
+            activity = nil
+        }
+    }
+}

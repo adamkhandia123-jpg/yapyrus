@@ -1,0 +1,6 @@
+.build/
+.DS_Store
+*.xcodeproj
+/dashboard.png
+/notch-panel.png
+/notch-live-text.png
