@@ -13,6 +13,7 @@ final class PanelModel {
     var appName = ""
     var appIcon: NSImage?
     var isNote = false
+    var isCommand = false
     private var appID: pid_t?
     /// Whole seconds, so the panel redraws only when the clock changes.
     var elapsed = 0
@@ -26,6 +27,7 @@ final class PanelModel {
 
     func begin(for app: NSRunningApplication?) {
         isNote = false
+        isCommand = false
         follow(app)
         elapsed = 0
         forgetWords()

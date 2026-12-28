@@ -11,9 +11,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let setup = Setup()
     private let history = History()
     private let notes = Notes()
+    private let words = Words()
+    private let files = FileTranscriber()
+    private let navigator = Navigator()
     private lazy var panel = NotchPanel(model: model)
-    private lazy var dictation = Dictation(model: model, panel: panel, transcriber: transcriber, history: history, notes: notes)
-    private lazy var dashboard = DashboardWindow(store: store, setup: setup, history: history) { [unowned self] in notesWindow.show() }
+    private lazy var dictation = Dictation(model: model, panel: panel, transcriber: transcriber, history: history, notes: notes, words: words)
+    private lazy var window = MainWindow(store: store) { [unowned self] in
+        MainView(navigator: navigator, store: store, setup: setup, history: history, words: words, files: files, notes: notes) {
+            [unowned self] in notesWindow.show()
+        }
+    }
     private lazy var notesWindow = NotesWindow(notes: notes) { [unowned self] in dictation.startNote() }
     private var statusItem: NSStatusItem?
 
@@ -32,8 +39,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dictation.onFinished = { [unowned self] in Task { await self.store.reload() } }
 
         panel.warmUp()
+        dictation.onOpen = { [unowned self] page in
+            if let page { open(page) } else { notesWindow.show() }
+        }
+
         setup.refresh(keysRunning: false)
-        if !CommandLine.arguments.contains("--quiet") { dashboard.show() }
+        if !CommandLine.arguments.contains("--quiet") { window.show() }
 
         Task {
             do { try await transcriber.prepare() } catch {
@@ -62,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        dashboard.show()
+        window.show()
         return false
     }
 
@@ -72,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: setup.ready ? "Ready. Tap right Option to dictate" : "Setup isn’t finished",
                      action: nil, keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Open Dashboard", action: #selector(openDashboard), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Open Murmur", action: #selector(openMurmur), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Open Notes", action: #selector(openNotes), keyEquivalent: "").target = self
         if !history.entries.isEmpty {
             menu.addItem(withTitle: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "").target = self
@@ -107,10 +118,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return main
     }
 
-    func applicationWillTerminate(_ notification: Notification) { notes.save() }
+    /// "Open With" in Finder.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let file = urls.first(where: \.isFileURL) else { return }
+        open(.files)
+        files.start(file)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        notes.save()
+        files.reset()
+    }
+
+    private func open(_ page: Page) {
+        navigator.page = page
+        window.show()
+    }
 
     @objc private func openNotes() { notesWindow.show() }
-    @objc private func openDashboard() { dashboard.show() }
+    @objc private func openMurmur() { window.show() }
     @objc private func copyLast() { if let last = history.entries.first { Paster.copy(last.text) } }
 }
 
@@ -130,6 +156,14 @@ func transcribeFiles(_ paths: [String]) async -> Int32 {
         print("failed: \(error)")
         return 1
     }
+}
+
+if let job = FileJob.claim() {
+    Confinement.begin(alsoReading: job.path)
+    guard Confinement.active else { exit(1) }
+    Task.detached { await job.run(); exit(0) }
+    NSApplication.shared.setActivationPolicy(.prohibited)
+    NSApplication.shared.run()
 }
 
 Confinement.begin()

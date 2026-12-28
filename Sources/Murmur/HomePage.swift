@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct DashboardView: View {
+struct HomePage: View {
     let store: StatsStore
     let setup: Setup
     let history: History
@@ -9,40 +9,26 @@ struct DashboardView: View {
     private var summary: StatsSummary { store.summary }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Color.clear.frame(height: 30) // the window buttons' own strip, so nothing scrolls under them
-            ScrollView {
-                VStack(spacing: 14) {
-                    hero
-                    if !setup.ready { SetupCard(setup: setup).transition(.opacity) }
-                    Card(title: "Last 30 days", symbol: "calendar") { DotChart(days: summary.lastDays) }
-                    HStack(spacing: 14) {
-                        Card(title: "Time saved", symbol: "clock") { TimeSaved(seconds: summary.secondsSaved) }
-                        Card(title: "Speaking speed", symbol: "gauge.with.needle") { Speed(wordsPerMinute: summary.wordsPerMinute) }
-                        Card(title: "Streak", symbol: "flame") { Streak(summary: summary) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    HStack(alignment: .top, spacing: 14) {
-                        Card(title: "Top apps", symbol: "square.grid.2x2") { TopApps(apps: summary.topApps) }
-                        Card(title: "Last 20 minutes", symbol: "text.quote") { HistoryList(history: history) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    Card(title: "Tidy-up", symbol: "wand.and.sparkles") { TidyUpSwitch() }
-                    footer
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
-                .animation(.smooth(duration: 0.35), value: summary)
-                .animation(.smooth(duration: 0.35), value: setup.ready)
-                .animation(.smooth(duration: 0.25), value: history.entries)
+        VStack(spacing: 14) {
+            hero
+            if !setup.ready { SetupCard(setup: setup).transition(.opacity) }
+            Card(title: "Last 30 days", symbol: "calendar") { DotChart(days: summary.lastDays) }
+            HStack(spacing: 14) {
+                Card(title: "Time saved", symbol: "clock") { TimeSaved(seconds: summary.secondsSaved) }
+                Card(title: "Speaking speed", symbol: "gauge.with.needle") { Speed(wordsPerMinute: summary.wordsPerMinute) }
+                Card(title: "Streak", symbol: "flame") { Streak(summary: summary) }
             }
-            .scrollIndicators(.never)
+            .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 14) {
+                Card(title: "Top apps", symbol: "square.grid.2x2") { TopApps(apps: summary.topApps) }
+                Card(title: "Last 20 minutes", symbol: "text.quote") { HistoryList(history: history) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            footer
         }
-        .ignoresSafeArea(edges: .top)
-        .foregroundStyle(.white)
-        .frame(minWidth: 820, minHeight: 560)
-        .background { Sky() }
-        .environment(\.colorScheme, .dark)
+        .animation(.smooth(duration: 0.35), value: summary)
+        .animation(.smooth(duration: 0.35), value: setup.ready)
+        .animation(.smooth(duration: 0.25), value: history.entries)
     }
 
     private var hero: some View {
@@ -65,7 +51,7 @@ struct DashboardView: View {
     }
 
     private var footer: some View {
-        Label(Confinement.active ? "Murmur is blocked from your files, photos and the internet."
+        Label(Confinement.active ? "Murmur is blocked from your photos, the internet and any file you don’t pick."
                                  : "Murmur couldn’t block its access to files. Quit and reopen it.",
               systemImage: Confinement.active ? "lock.fill" : "exclamationmark.triangle.fill")
             .font(.system(size: 12)).foregroundStyle(Theme.quiet)
@@ -73,7 +59,7 @@ struct DashboardView: View {
     }
 }
 
-private struct Caption: View {
+struct Caption: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
@@ -242,22 +228,6 @@ private struct TopApps: View {
                 .accessibilityLabel("\(info.name), \(app.words.formatted()) words")
             }
         }
-    }
-}
-
-private struct TidyUpSwitch: View {
-    @AppStorage(TidyUp.setting) private var isOn = true
-
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Take out ums, stumbles and corrections").font(.system(size: 14, weight: .medium))
-                Caption("“Um, let’s meet at 2, actually 3” becomes “Let’s meet at 3”.")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .toggleStyle(.switch)
-        .tint(Theme.red)
     }
 }
 

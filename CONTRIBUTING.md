@@ -21,6 +21,8 @@ Run these with `/Applications/Murmur.app/Contents/MacOS/Murmur`:
 - `KeyGesture.swift` decides what each key means. It has no system calls, so test changes there.
 - `TidyUp.swift` cleans up the text. It may only remove words, never add or change them.
 - `NotchView.swift` and `Waveform.swift` draw the notch.
+- `Command.swift` understands "Murmur, …", and `Words.swift` swaps in your own words.
+- `FileJob.swift` runs the helper that reads one chosen file.
 - `Confinement.swift` is the privacy lock.
 
 ## Before you open a pull request
@@ -31,6 +33,6 @@ Run these with `/Applications/Murmur.app/Contents/MacOS/Murmur`:
 
 ## Good first ideas
 
-- More tidy-up cases, or another language
+- More tidy-up cases
+- More voice commands
 - Choosing the shortcut key
-- Names and words to always spell a certain way

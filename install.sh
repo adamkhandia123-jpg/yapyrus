@@ -3,10 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-MODEL_REPO="https://huggingface.co/FluidInference/parakeet-ultra-coreml/resolve/95eaa59a39d4394f047a4dc5cce480388a60d1b6"
+MODEL_REPO="https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v2-coreml/resolve/ee09c569f73759e6d44c9bd16766f477b2b36d39"
 SUPPORT="$HOME/Library/Application Support"
-MODEL="$SUPPORT/Murmur/parakeet-ultra"
-SHARED="$SUPPORT/FluidAudio/Models/parakeet-ultra"
+MODEL="$SUPPORT/Murmur/parakeet-v2"
+SHARED="$SUPPORT/FluidAudio/Models/parakeet-tdt-0.6b-v2-coreml"
 SUMS="$PWD/Resources/model.sha256"
 
 stop() { echo "Murmur can't be installed: $1" >&2; exit 1; }
@@ -29,7 +29,7 @@ else
         echo "Speech model: copying the one already on this Mac."
         cp -Rc "$SHARED/." "$PARTIAL/"
     else
-        echo "Speech model: downloading about 630 MB. This happens once."
+        echo "Speech model: downloading about 460 MB. This happens once."
         while read -r _ file; do
             mkdir -p "$PARTIAL/$(dirname "$file")"
             curl --fail --location --retry 3 --continue-at - --progress-bar --output "$PARTIAL/$file" "$MODEL_REPO/$file" || {
@@ -42,6 +42,8 @@ else
     rm -rf "$MODEL"
     mv "$PARTIAL" "$MODEL"
 fi
+
+[ "${1:-}" = --model-only ] && exit 0
 
 echo "Building Murmur. The first time takes a few minutes."
 pkill -x Murmur 2>/dev/null && sleep 1

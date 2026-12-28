@@ -9,7 +9,7 @@ final class NotchPanel {
     private var panel: NSPanel
     private var warming: Task<Void, Never>?
     private var shownNotch: NotchGeometry?
-    private static let size = NSSize(width: 560, height: 230)
+    private static let size = NSSize(width: 560, height: 270)
 
     init(model: PanelModel) {
         self.model = model

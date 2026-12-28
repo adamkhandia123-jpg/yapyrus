@@ -13,7 +13,9 @@ final class Dictation {
     var onModeChange: () -> Void = {}
     private let history: History
     private let notes: Notes
+    private let words: Words
     var onFinished: () -> Void = {}
+    var onOpen: (Page?) -> Void = { _ in }
     private var sendWhenDone = false
     private var isNote = false { didSet { model.isNote = isNote } }
     private var session = 0
@@ -22,12 +24,13 @@ final class Dictation {
     private var activity: NSObjectProtocol?
     private var startup: Task<Void, Error>?
 
-    init(model: PanelModel, panel: NotchPanel, transcriber: Transcriber, history: History, notes: Notes) {
+    init(model: PanelModel, panel: NotchPanel, transcriber: Transcriber, history: History, notes: Notes, words: Words) {
         self.model = model
         self.panel = panel
         self.transcriber = transcriber
         self.history = history
         self.notes = notes
+        self.words = words
         model.track.source = { [recorder] in CGFloat(recorder.level) }
     }
 
@@ -112,6 +115,10 @@ final class Dictation {
                       session == current, mode == .listening, !text.isEmpty else { continue }
                 let steady = LiveText.steady(text, previous: previous)
                 previous = text
+                if !isNote, !model.isCommand, Command.isOn, Command.isAddressed(steady) {
+                    model.isCommand = true
+                    Rewriter.warmUp()
+                }
                 if !steady.isEmpty { model.showLive(TidyUp.isOn ? TidyUp.apply(steady) : steady) }
             }
         }
@@ -140,7 +147,15 @@ final class Dictation {
                 try await startup?.value
                 let samples = await recorder.stop()
                 let heard = try await transcriber.transcribe(samples, reuse: reuse)
-                let text = TidyUp.isOn ? TidyUp.apply(heard) : heard
+                let tidy = TidyUp.isOn ? TidyUp.apply(heard) : heard
+                if !isNote, Command.isOn, let command = Command.parse(tidy) {
+                    model.isCommand = true
+                    if await !perform(command, in: target) {
+                        history.add(tidy, appID: target?.bundleIdentifier)
+                    }
+                    return
+                }
+                let text = words.apply(to: tidy)
                 guard !text.isEmpty else { show("Didn’t catch that", for: 1.5); return }
                 if isNote {
                     notes.add(text)
@@ -173,6 +188,36 @@ final class Dictation {
                 show("Something went wrong. Try again", for: 2.5)
             }
         }
+    }
+
+    /// Returns false if it couldn't be done, after saying why.
+    private func perform(_ command: Command, in target: NSRunningApplication?) async -> Bool {
+        switch command {
+        case .notes: onOpen(nil)
+        case .dashboard: onOpen(.home)
+        case .rewrite(let request):
+            guard let selected = await Paster.selection() else { show("Select some text first", for: 2.5); return false }
+            do {
+                let text = try await Rewriter.rewrite(selected, request: request)
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == target?.processIdentifier else {
+                    Paster.copy(text)
+                    show("You switched apps. Text copied", for: 3)
+                    return true
+                }
+                Paster.paste(text)
+            } catch Rewriter.Problem.unavailable {
+                show("Needs Apple Intelligence", for: 3)
+                return false
+            } catch {
+                show("Couldn’t rewrite that", for: 2.5)
+                return false
+            }
+        default:
+            if let problem = await CommandRunner.run(command) { show(problem, for: 2.5); return false }
+        }
+        model.phase = .pasted
+        close(after: 0.9)
+        return true
     }
 
     private func record(_ text: String, samples: [Float], appID: String?) {

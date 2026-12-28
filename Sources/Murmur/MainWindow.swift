@@ -1,20 +1,16 @@
 import AppKit
 import SwiftUI
 
-/// The dashboard. Murmur sits in the Dock while it is open, and only in the menu bar otherwise.
+/// The main window. Murmur sits in the Dock while it is open, and only in the menu bar otherwise.
 @MainActor
-final class DashboardWindow: NSObject, NSWindowDelegate {
+final class MainWindow: NSObject, NSWindowDelegate {
     private let store: StatsStore
-    private let setup: Setup
-    private let history: History
-    private let openNotes: () -> Void
+    private let content: () -> MainView
     private var window: NSWindow?
 
-    init(store: StatsStore, setup: Setup, history: History, openNotes: @escaping () -> Void) {
+    init(store: StatsStore, content: @escaping () -> MainView) {
         self.store = store
-        self.setup = setup
-        self.history = history
-        self.openNotes = openNotes
+        self.content = content
     }
 
     func show() {
@@ -28,10 +24,10 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
             w.titlebarAppearsTransparent = true
             w.appearance = NSAppearance(named: .darkAqua)
             w.isReleasedWhenClosed = false
-            w.contentViewController = NSHostingController(rootView: DashboardView(store: store, setup: setup, history: history, openNotes: openNotes))
+            w.contentViewController = NSHostingController(rootView: content())
             w.setContentSize(NSSize(width: 920, height: 760))
             w.center()
-            w.setFrameAutosaveName("Dashboard")
+            w.setFrameAutosaveName("Main")
             w.delegate = self
             window = w
         }

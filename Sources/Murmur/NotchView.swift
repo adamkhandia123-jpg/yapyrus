@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Flat top that flares into the screen edge, rounded bottom: the notch, stretched.
 struct NotchShape: Shape {
+    var floating = false
     var flare: CGFloat
     var radius: CGFloat
 
@@ -11,6 +12,7 @@ struct NotchShape: Shape {
     }
 
     func path(in r: CGRect) -> Path {
+        if floating { return Path(roundedRect: r, cornerRadius: min(radius, r.height / 2), style: .continuous) }
         var p = Path()
         p.move(to: CGPoint(x: r.minX, y: r.minY))
         p.addQuadCurve(to: CGPoint(x: r.minX + flare, y: r.minY + flare),
@@ -34,23 +36,23 @@ struct NotchView: View {
     let notch: NotchGeometry
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let wing: CGFloat = 66
+    private var wing: CGFloat { notch.floating ? 58 : 66 }
     private var open: Bool { model.phase != .hidden }
     private var message: String? {
         if case .message(let text) = model.phase { text } else { nil }
     }
     private var tall: Bool { model.phase == .listening }
-    private var flare: CGFloat { open ? 8 : 0 }
+    private var flare: CGFloat { open && !notch.floating ? 8 : 0 }
     private var live: Bool { tall && model.liveLines > 0 }
     private var width: CGFloat {
-        live ? max(PanelModel.liveWidth + 52, notch.width + wing * 2) : notch.width + (open ? wing * 2 : 0)
+        live ? max(PanelModel.liveWidth + 52, notch.width + wing * 2) : notch.width + (open || notch.floating ? wing * 2 : 0)
     }
     private var liveHeight: CGFloat { CGFloat(model.liveLines) * PanelModel.liveLineHeight }
     private var height: CGFloat {
         notch.height + (live ? 56 + liveHeight : tall ? 70 : message != nil ? 34 : 0)
     }
 
-    private var shape: NotchShape { NotchShape(flare: flare, radius: tall ? 24 : 10) }
+    private var shape: NotchShape { NotchShape(floating: notch.floating, flare: flare, radius: tall ? 24 : notch.floating ? 19 : 10) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -83,8 +85,12 @@ struct NotchView: View {
         .overlay {
             // Keeps the edge visible over dark apps; fades out at the top so the real notch blends in.
             shape.stroke(.white.opacity(open ? 0.16 : 0), lineWidth: 1)
-                .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .center))
+                .mask(LinearGradient(colors: [notch.floating ? .black : .clear, .black], startPoint: .top, endPoint: .center))
         }
+        .scaleEffect(notch.floating && !open ? 0.85 : 1, anchor: .top)
+        .opacity(notch.floating && !open ? 0 : 1)
+        .padding(.top, notch.gap)
+        .offset(y: notch.floating && !open && !reduceMotion ? -(notch.gap + notch.height) : 0)
         .animation(reduceMotion ? .easeOut(duration: 0.15)
                                 : .spring(response: 0.38, dampingFraction: 0.78),
                    value: model.phase)
@@ -146,7 +152,7 @@ struct NotchView: View {
         case .listening: model.isNote ? "Listening for a note" : "Listening for \(model.appName)"
         case .transcribing: "Writing your words"
         case .sent: "Sent to \(model.appName)"
-        case .pasted: model.isNote ? "Note saved" : "Pasted into \(model.appName)"
+        case .pasted: model.isCommand ? "Done" : model.isNote ? "Note saved" : "Pasted into \(model.appName)"
         case .message(let text): text
         }
     }
@@ -157,8 +163,8 @@ struct NotchView: View {
 private struct AppIcon: View {
     let model: PanelModel
     var body: some View {
-        if model.isNote {
-            Image(systemName: "note.text").font(.system(size: 16, weight: .medium)).foregroundStyle(.white)
+        if model.isNote || model.isCommand {
+            Image(systemName: model.isNote ? "note.text" : "sparkles").font(.system(size: 16, weight: .medium)).foregroundStyle(.white)
                 .frame(width: 22, height: 22)
         } else if let icon = model.appIcon { Image(nsImage: icon) } else { Color.clear.frame(width: 22, height: 22) }
     }

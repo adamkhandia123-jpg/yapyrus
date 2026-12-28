@@ -10,17 +10,22 @@ enum Confinement {
     private(set) static var active = false
 
     /// Call first, before anything else runs.
-    static func begin() {
+    static func begin(alsoReading file: String? = nil) {
         var message: UnsafeMutablePointer<CChar>?
-        active = sandbox_init(profile(home: NSHomeDirectory()), 0, &message) == 0
+        active = sandbox_init(profile(home: NSHomeDirectory(), file: file), 0, &message) == 0
         if !active { NSLog("Murmur: could not confine: \(message.map { String(cString: $0) } ?? "unknown")") }
     }
 
-    static func profile(home: String) -> String {
+    static func profile(home: String, file: String?) -> String {
+        // Quotes and backslashes in a file name must not be able to change the rules.
+        func quoted(_ path: String) -> String {
+            "\"" + path.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
+        let chosen = file.map { "(allow file-read-data (literal \(quoted(URL(fileURLWithPath: $0).resolvingSymlinksInPath().path))))" } ?? ""
         let library = home + "/Library"
         let own = ["/Application Support/Murmur", "/Caches/local.murmur.app", "/Caches/Murmur",
                    "/HTTPStorages/local.murmur.app", "/Saved Application State/local.murmur.app.savedState"]
-        let readable = ["/Application Support/FluidAudio/Models/parakeet-ultra", "/Fonts",
+        let readable = ["/Application Support/FluidAudio/Models/parakeet-tdt-0.6b-v2-coreml", "/Fonts",
                         "/Keyboard Layouts", "/Input Methods", "/Colors"]
         func paths(_ list: [String]) -> String { list.map { "(subpath \"\(library)\($0)\")" }.joined(separator: " ") }
         return """
@@ -30,11 +35,12 @@ enum Confinement {
         (deny process-exec* process-fork)
         (deny appleevent-send)
         (deny file-read-data file-write* (subpath "/Users") (subpath "/Volumes"))
-        (allow file-read-data (subpath "\(home)/Applications")
+        (allow file-read-data (subpath "\(home)/Applications") (subpath \(quoted(Bundle.main.bundlePath)))
             (literal "\(library)/Application Support/Spokenly/dictation_stats_local.json") \(paths(readable)))
         (allow file-read-data (regex #"^\(NSRegularExpression.escapedPattern(for: library))/Preferences/(ByHost/)?\\.GlobalPreferences"))
         (allow file-read-data file-write* \(paths(own))
             (regex #"^\(NSRegularExpression.escapedPattern(for: library))/Preferences/local\\.murmur\\.app\\.plist"))
+        \(chosen)
         """
     }
 
