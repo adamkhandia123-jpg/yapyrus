@@ -4,7 +4,7 @@ import Testing
 @testable import Yapyrus
 
 struct KeyGestureTests {
-    let optionDown = CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | KeyGesture.rightOptionFlag)
+    let optionDown = CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | TalkKey.rightOption.flag)
 
     @Test func tapToggles() {
         var g = KeyGesture()
@@ -202,7 +202,7 @@ struct TidyUpTests {
 }
 
 struct DoubleTapTests {
-    let down = CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | KeyGesture.rightOptionFlag)
+    let down = CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | TalkKey.rightOption.flag)
 
     private func tap(_ g: inout KeyGesture, at time: Double, mode: DictationMode) -> KeyAction? {
         _ = g.handle(type: .flagsChanged, key: 61, flags: down, time: time, presses: 0, mode: mode)
@@ -490,5 +490,26 @@ struct AssistantTests {
         #expect(Command.handsFree("Is a tomato a fruit?") == .ask("Is a tomato a fruit"))
         #expect(Command.parse("Papyrus, who wrote Hamlet?") == .ask("who wrote Hamlet"))
         #expect(Command.handsFree(" . ") == nil)
+    }
+}
+
+struct TalkKeyTests {
+    @Test(arguments: TalkKey.allCases) func everyKeyWorks(_ key: TalkKey) {
+        var g = KeyGesture()
+        g.talkKey = key
+        let down = CGEventFlags(rawValue: key.modifier.rawValue | key.flag)
+        #expect(g.handle(type: .flagsChanged, key: key.code, flags: down, time: 0, presses: 0, mode: .idle).action == nil)
+        #expect(g.handle(type: .flagsChanged, key: key.code, flags: [], time: 0.1, presses: 0, mode: .idle).action == .toggle)
+        // Used for a shortcut, such as Command-C.
+        _ = g.handle(type: .flagsChanged, key: key.code, flags: down, time: 2, presses: 0, mode: .idle)
+        #expect(g.handle(type: .flagsChanged, key: key.code, flags: [], time: 2.1, presses: 1, mode: .idle).action == nil)
+    }
+
+    @Test func spotsTheAppThatAlsoOpened() {
+        func window(_ id: Int, _ owner: pid_t, _ name: String) -> KeyClash.Window { .init(id: id, owner: owner, name: name) }
+        let open = [window(1, 10, "Safari"), window(2, 99, "Yapyrus")]
+        #expect(KeyClash.culprit(before: [1], after: open, me: 99) == nil)
+        #expect(KeyClash.culprit(before: [1], after: open + [window(3, 5, "Control Centre")], me: 99) == nil)
+        #expect(KeyClash.culprit(before: [1], after: open + [window(4, 20, "Claude")], me: 99) == "Claude")
     }
 }

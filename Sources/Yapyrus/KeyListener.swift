@@ -1,6 +1,6 @@
 import AppKit
 
-/// Watches for right Option. Letters and other keys are only visible to Yapyrus during a dictation,
+/// Watches for the talk key. Letters and other keys are only visible to Yapyrus during a dictation,
 /// when it needs Enter and Escape. Nothing typed is ever stored.
 @MainActor
 final class KeyListener {
@@ -9,6 +9,7 @@ final class KeyListener {
 
     var mode: () -> DictationMode = { .idle }
     var onAction: (KeyAction) -> Void = { _ in }
+    var onKeyDown: () -> Void = {}
 
     private var gesture = KeyGesture()
     private var modifierTap: CFMachPort?
@@ -53,8 +54,13 @@ final class KeyListener {
             return false
         }
         guard event.getIntegerValueField(.eventSourceUserData) != Self.ownEventTag else { return false }
+        let key = event.getIntegerValueField(.keyboardEventKeycode)
+        gesture.talkKey = .chosen
+        if type == .flagsChanged, mode() == .idle, key == gesture.talkKey.code, event.flags.rawValue & gesture.talkKey.flag != 0 {
+            DispatchQueue.main.async { self.onKeyDown() }
+        }
         let result = gesture.handle(type: type,
-                                    key: event.getIntegerValueField(.keyboardEventKeycode),
+                                    key: key,
                                     flags: event.flags,
                                     time: ProcessInfo.processInfo.systemUptime,
                                     presses: type == .flagsChanged ? Self.pressCount() : 0,

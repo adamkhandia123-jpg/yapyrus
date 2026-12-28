@@ -3,6 +3,8 @@ import SwiftUI
 /// First run: say hello, get the two permissions, pick a look, and try it for real.
 struct Welcome: View {
     let setup: Setup
+    let clash: KeyClash
+    @AppStorage(TalkKey.setting) private var key = TalkKey.rightOption
     let finish: () -> Void
     @State private var step = Step.hello
     @State private var forwards = true
@@ -74,14 +76,14 @@ struct Welcome: View {
                     .padding(14)
                     .background(.black.opacity(0.55), in: .rect(cornerRadius: 26, style: .continuous))
             }
-        case .attempt: Practice(text: $spoken, ready: setup.ready)
+        case .attempt: Practice(text: $spoken, ready: setup.ready, clash: clash, key: key)
         case .done:
             VStack(alignment: .leading, spacing: 26) {
-                words("You’re all set", "Tap right Option in any app and start talking.")
+                words("You’re all set", "Tap \(key.name) in any app and start talking.")
                 VStack(alignment: .leading, spacing: 14) {
                     tip("Enter", "sends what you said")
-                    tip("Option", "pastes it without sending")
-                    tip("Option twice", "saves a note")
+                    tip("The same key", "pastes it without sending")
+                    tip("That key twice", "saves a note")
                     tip("“Papyrus, open Safari”", "gives a command")
                 }
             }
@@ -196,13 +198,15 @@ private struct MicrophoneTest: View {
 private struct Practice: View {
     @Binding var text: String
     let ready: Bool
+    let clash: KeyClash
+    let key: TalkKey
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(text.isEmpty ? "Now you try" : "That’s it!").font(.system(size: 46, weight: .light)).contentTransition(.opacity)
-                Text(ready ? "Tap right Option, say “Hello there”, then tap right Option again."
+                Text(ready ? "Tap \(key.name), say “Hello there”, then tap it again."
                            : "This needs the microphone and Accessibility. Go back to switch them on, or skip for now.")
                     .font(.system(size: 17)).foregroundStyle(.white.opacity(0.92))
             }
@@ -213,7 +217,11 @@ private struct Practice: View {
                     .padding(20)
                     .frame(maxWidth: 520)
                     .background(Theme.paper, in: .rect(cornerRadius: 26, style: .continuous))
-                if text.isEmpty { OptionKey() }
+                if text.isEmpty { PressingKey(key: key) }
+            }
+            if let app = clash.culprit {
+                ClashAdvice(app: app).padding(16).frame(maxWidth: 520, alignment: .leading)
+                    .background(Theme.red, in: .rect(cornerRadius: 18, style: .continuous)).transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.75), value: text.isEmpty)
@@ -222,28 +230,22 @@ private struct Practice: View {
 }
 
 /// A key that keeps pressing itself, to show what to do.
-private struct OptionKey: View {
+private struct PressingKey: View {
+    let key: TalkKey
     @State private var pressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .trailing) {
-            Image(systemName: "option").font(.system(size: 17, weight: .medium))
-            Spacer()
-            Text("option").font(.system(size: 13, weight: .medium))
-        }
-        .padding(13)
-        .frame(width: 92, height: 92, alignment: .trailing)
-        .background(pressed ? Theme.red : Color(white: 0.1), in: .rect(cornerRadius: 18, style: .continuous))
-        .scaleEffect(pressed ? 0.9 : 1)
-        .accessibilityHidden(true)
-        .task {
-            while !reduceMotion, !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(1500))
-                withAnimation(.spring(response: 0.18, dampingFraction: 0.7)) { pressed = true }
-                try? await Task.sleep(for: .milliseconds(170))
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { pressed = false }
+        KeyCap(key: key, color: pressed ? Theme.red : Color(white: 0.1))
+            .scaleEffect(pressed ? 1.25 : 1.4)
+            .padding(18)
+            .task {
+                while !reduceMotion, !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(1500))
+                    withAnimation(.spring(response: 0.18, dampingFraction: 0.7)) { pressed = true }
+                    try? await Task.sleep(for: .milliseconds(170))
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.5)) { pressed = false }
+                }
             }
-        }
     }
 }

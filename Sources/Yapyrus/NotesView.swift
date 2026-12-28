@@ -63,7 +63,7 @@ struct NotesView: View {
     private var empty: some View {
         VStack(spacing: 8) {
             Text("No notes yet").font(.system(size: 15, weight: .medium))
-            Text("Double-tap right Option in any app, say your note, then press Enter.")
+            Text("Double-tap \(TalkKey.chosen.name) in any app, say your note, then press Enter.")
                 .font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
         }
         .padding(24)

@@ -1,11 +1,13 @@
 import SwiftUI
 
 struct SettingsPage: View {
+    let clash: KeyClash
     let modelChanged: () -> Void
     let clapsChanged: () -> Void
     let brief: () -> Void
     let welcomeAgain: () -> Void
     @AppStorage(DisplayStyle.setting) private var style = DisplayStyle.automatic
+    @AppStorage(TalkKey.setting) private var key = TalkKey.rightOption
     @AppStorage(SpeechModel.setting) private var speech = SpeechModel.english
     @AppStorage(Rewriter.setting) private var rewriteWith = ""
     @AppStorage(TidyUp.setting) private var tidyUp = true
@@ -18,6 +20,12 @@ struct SettingsPage: View {
     var body: some View {
         VStack(spacing: 12) {
             PageTitle(title: "Settings", detail: "Changes apply the next time you dictate.")
+            Tile(title: "Your key") {
+                Choices(options: TalkKey.allCases.map { ($0, $0.name.prefix(1).uppercased() + $0.name.dropFirst()) }, chosen: $key)
+                KeyStatus(clash: clash)
+                if let app = clash.culprit { ClashAdvice(app: app) }
+                Caption("While you’re talking, Enter sends, \(key.name) pastes, and Esc cancels.")
+            }
             Tile(title: "Where it appears") {
                 StyleGrid(chosen: $style)
                 Caption(style.detail)
@@ -58,17 +66,10 @@ struct SettingsPage: View {
                     example("Papyrus, volume down", "Also mute, play, pause and next song")
                 }
             }
-            Tile(title: "Keys") {
-                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
-                    example("Tap right Option", "Start talking, or stop and paste")
-                    example("Double-tap right Option", "Say a note")
-                    example("Enter", "Stop, paste and send")
-                    example("Esc", "Cancel")
-                }
-            }
             Button("Show the welcome again", action: welcomeAgain).buttonStyle(PillButton()).padding(.top, 6)
         }
         .onChange(of: speech) { modelChanged() }
+        .onChange(of: key) { clash.forget() }
         .onChange(of: claps) { clapsChanged() }
         .onChange(of: useCalendar) {
             guard useCalendar else { return }
@@ -139,7 +140,7 @@ struct StyleGrid: View {
     @Binding var chosen: DisplayStyle
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(maximum: 200), spacing: 10), count: 4), spacing: 10) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
             ForEach(DisplayStyle.allCases, id: \.self) { style in
                 let isOn = chosen == style
                 Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.65)) { chosen = style } } label: {

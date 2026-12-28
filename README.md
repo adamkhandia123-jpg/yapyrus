@@ -4,7 +4,7 @@
 
 ![Your words appear in the notch as you speak](docs/notch.png)
 
-Tap a key, talk, press Enter. Your words land in whatever app you're using. You can also run your Mac by voice: "Papyrus, put Safari on the left and Notes on the right."
+Tap right Option, or another key you choose, then talk and press Enter. Your words land in whatever app you're using. You can also run your Mac by voice: "Papyrus, put Safari on the left and Notes on the right."
 
 Everything happens on your Mac. Yapyrus can't reach the internet, never saves your voice, and forgets what you said after 20 minutes. [You can check that yourself.](#dont-take-our-word-for-it)
 
@@ -90,7 +90,7 @@ Don't use sudo, and don't turn off any macOS protection.
 |---|---|
 | Tapping Option does nothing | In System Settings > Privacy & Security > Accessibility, switch Yapyrus off and on again. |
 | It stopped working after an update | Without an Apple developer certificate, macOS treats each version as a new app. Remove Yapyrus from the Accessibility list, open it again and allow it. |
-| Two apps start recording | Another dictation app uses the same key. Quit it or change its key. |
+| Something else opens when you tap the key | Settings > Your key shows which app it is. For Claude, go to its Settings > Desktop app and turn off **Quick access shortcut**. Or choose a different key in Yapyrus. |
 | "By your cursor" appears somewhere else | Some apps don't share where the text cursor is, so it uses the notch or pill. |
 | Clapping doesn't wake it | Clap sharply, about a third of a second apart, near the Mac. It uses the Mac's own microphone, not a headset's. |
 | LM Studio isn't found | In LM Studio, open Developer and start the local server. |

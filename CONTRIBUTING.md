@@ -8,7 +8,7 @@
 
 | Part | Files |
 |---|---|
-| One dictation, from key tap to pasted text | `Dictation`, `KeyGesture`, `KeyListener`, `Recorder`, `Transcriber`, `Paster` |
+| One dictation, from key tap to pasted text | `Dictation`, `TalkKey`, `KeyGesture`, `KeyListener`, `Recorder`, `Transcriber`, `Paster` |
 | Changing the text | `TidyUp`, `Words`, `Rewriter` |
 | "Papyrus, …" | `Command` understands it, `Windows` moves windows and presses buttons |
 | The assistant | `Claps` hears two claps, `Assistant` sums up the day and speaks, `Rewriter` asks the model |
@@ -30,5 +30,4 @@
 
 - A new command: add it to `Command.fixed` and write a test
 - Another style for `Overlays`
-- Choosing the shortcut key
 - Tidy-up for another language

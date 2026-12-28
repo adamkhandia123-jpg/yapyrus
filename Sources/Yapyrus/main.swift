@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = PanelModel()
     private let transcriber = Transcriber()
     private let claps = ClapListener()
+    private let clash = KeyClash()
     private lazy var assistant = Assistant(store: store, notes: notes)
     private let keys = KeyListener()
     private let store = StatsStore()
@@ -19,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var panel = NotchPanel(model: model)
     private lazy var dictation = Dictation(model: model, panel: panel, transcriber: transcriber, history: history, notes: notes, words: words, assistant: assistant)
     private lazy var window = MainWindow(store: store, navigator: navigator) { [unowned self] in
-        MainView(navigator: navigator, store: store, setup: setup, history: history, words: words, files: files, notes: notes,
+        MainView(navigator: navigator, store: store, setup: setup, clash: clash, history: history, words: words, files: files, notes: notes,
                  openNotes: { [unowned self] in notesWindow.show() },
                  modelChanged: { [unowned self] in loadModel() },
                  clapsChanged: { [unowned self] in listenForClaps() },
@@ -38,7 +39,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = item
 
         keys.mode = { [unowned self] in dictation.mode }
-        keys.onAction = { [unowned self] in dictation.handle($0) }
+        keys.onKeyDown = { [unowned self] in clash.keyDown() }
+        keys.onAction = { [unowned self] action in
+            if action == .toggle, dictation.mode == .idle { clash.pressed(.tap) }
+            if action == .note { clash.pressed(.doubleTap) }
+            dictation.handle(action)
+        }
         dictation.onModeChange = { [unowned self] in
             keys.modeChanged()
             listenForClaps()
@@ -108,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         setup.refresh(keysRunning: keys.isRunning)
-        menu.addItem(withTitle: setup.ready ? "Ready. Tap right Option to dictate" : "Setup isn’t finished",
+        menu.addItem(withTitle: setup.ready ? "Ready. Tap \(TalkKey.chosen.name) to dictate" : "Setup isn’t finished",
                      action: nil, keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Open Yapyrus", action: #selector(openYapyrus), keyEquivalent: "").target = self

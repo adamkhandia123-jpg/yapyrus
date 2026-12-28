@@ -3,6 +3,8 @@ import SwiftUI
 struct HomePage: View {
     let store: StatsStore
     let setup: Setup
+    let clash: KeyClash
+    @AppStorage(TalkKey.setting) private var key = TalkKey.rightOption
     let history: History
     let active: Bool
     let openings: Int
@@ -13,6 +15,9 @@ struct HomePage: View {
     var body: some View {
         VStack(spacing: 12) {
             if !setup.ready { SetupCard(setup: setup).transition(.opacity) }
+            if let app = clash.culprit {
+                Tile(title: "Something else is using your key", style: .red) { ClashAdvice(app: app) }.transition(.scale(scale: 0.95).combined(with: .opacity))
+            }
             HStack(spacing: 12) {
                 hero.entrance(0)
                 Speedometer(speed: Double(summary.wordsPerMinute), openings: openings).frame(width: 260, height: 260).entrance(1)
@@ -36,6 +41,7 @@ struct HomePage: View {
         }
         .animation(.smooth(duration: 1.1), value: summary)
         .animation(.smooth(duration: 0.35), value: setup.ready)
+        .animation(.spring(response: 0.4, dampingFraction: 0.75), value: clash.culprit)
         .animation(.smooth(duration: 0.25), value: history.entries)
     }
 
@@ -51,7 +57,7 @@ struct HomePage: View {
                 HStack(spacing: 8) {
                     Button("Open notes", action: openNotes).buttonStyle(PillButton(prominent: true))
                     if setup.ready {
-                        Text("Tap right Option to talk, twice for a note").font(.system(size: 12, weight: .medium))
+                        Text("Tap \(key.name) to talk, twice for a note").font(.system(size: 12, weight: .medium))
                             .padding(.horizontal, 12).padding(.vertical, 7)
                             .background(.black.opacity(0.45), in: .capsule)
                     }

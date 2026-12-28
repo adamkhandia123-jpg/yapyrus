@@ -27,6 +27,7 @@ struct MainView: View {
     let navigator: Navigator
     let store: StatsStore
     let setup: Setup
+    let clash: KeyClash
     let history: History
     let words: Words
     let files: FileTranscriber
@@ -41,7 +42,7 @@ struct MainView: View {
     var body: some View {
         ZStack {
             if navigator.welcoming {
-                Welcome(setup: setup) {
+                Welcome(setup: setup, clash: clash) {
                     UserDefaults.standard.set(true, forKey: Welcome.setting)
                     navigator.openings += 1
                     withAnimation(.smooth(duration: 0.6)) { navigator.welcoming = false }
@@ -95,11 +96,11 @@ struct MainView: View {
 
     @ViewBuilder private func content(of page: Page) -> some View {
         switch page {
-        case .home: HomePage(store: store, setup: setup, history: history, active: navigator.page == .home, openings: navigator.openings, openNotes: openNotes)
+        case .home: HomePage(store: store, setup: setup, clash: clash, history: history, active: navigator.page == .home, openings: navigator.openings, openNotes: openNotes)
         case .words: WordsPage(words: words)
         case .files: FilesPage(files: files, notes: notes)
         case .privacy: PrivacyPage()
-        case .settings: SettingsPage(modelChanged: modelChanged, clapsChanged: clapsChanged, brief: brief) { withAnimation(.smooth(duration: 0.4)) { navigator.welcoming = true } }
+        case .settings: SettingsPage(clash: clash, modelChanged: modelChanged, clapsChanged: clapsChanged, brief: brief) { withAnimation(.smooth(duration: 0.4)) { navigator.welcoming = true } }
         }
     }
 }
