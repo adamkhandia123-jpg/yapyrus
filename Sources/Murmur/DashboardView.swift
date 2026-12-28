@@ -4,6 +4,7 @@ struct DashboardView: View {
     let store: StatsStore
     let setup: Setup
     let history: History
+    let openNotes: () -> Void
 
     private var summary: StatsSummary { store.summary }
 
@@ -53,7 +54,8 @@ struct DashboardView: View {
             if setup.ready {
                 HStack(spacing: 7) {
                     Circle().fill(Theme.red).frame(width: 7, height: 7)
-                    Text("Tap right Option to dictate").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                    Text("Tap right Option to dictate, or double-tap for a note").font(.system(size: 12)).foregroundStyle(Theme.quiet)
+                    Button("Open notes", action: openNotes).buttonStyle(PillButton()).padding(.leading, 6)
                 }
             }
         }
@@ -71,7 +73,7 @@ struct DashboardView: View {
     }
 }
 
-private struct Note: View {
+private struct Caption: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
@@ -95,7 +97,7 @@ private struct DotChart: View {
                     Text("\(shown.words.formatted()) words").font(.system(size: 15)).foregroundStyle(Theme.quiet).monospacedDigit()
                 }
                 Spacer()
-                Text("Best day \(most.formatted())").font(.system(size: 12)).foregroundStyle(Theme.quiet).monospacedDigit()
+                Text("Best day \((days.map(\.words).max() ?? 0).formatted())").font(.system(size: 12)).foregroundStyle(Theme.quiet).monospacedDigit()
             }
             GeometryReader { geo in
                 let width = geo.size.width / CGFloat(max(days.count, 1))
@@ -141,7 +143,7 @@ private struct TimeSaved: View {
         let minutes = Int(seconds / 60)
         DotText(text: minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m")
         Spacer(minLength: 0)
-        Note("Compared with typing at 40 words a minute.")
+        Caption("Compared with typing at 40 words a minute.")
     }
 }
 
@@ -163,7 +165,7 @@ private struct Speed: View {
         .frame(height: 5)
         .accessibilityHidden(true)
         Spacer(minLength: 0)
-        Note("Words a minute. Most people type about 40.")
+        Caption("Words a minute. Most people type about 40.")
     }
 }
 
@@ -187,7 +189,7 @@ private struct Streak: View {
         }
         .accessibilityHidden(true)
         Spacer(minLength: 0)
-        Note("Longest: \(summary.longestStreak) \(summary.longestStreak == 1 ? "day" : "days").")
+        Caption("Longest: \(summary.longestStreak) \(summary.longestStreak == 1 ? "day" : "days").")
     }
 }
 
@@ -196,7 +198,7 @@ private struct SetupCard: View {
 
     var body: some View {
         Card(title: "Finish setting up", symbol: "checklist") {
-            if setup.modelFailed { Note("The speech model didn’t load. Run install.sh again.") }
+            if setup.modelFailed { Caption("The speech model didn’t load. Run install.sh again.") }
             row("Microphone", "So Murmur can hear you", done: setup.microphone, action: setup.openMicrophone)
             row("Accessibility", "So it can notice Option and Enter, and paste for you",
                 done: setup.accessibility, action: setup.openAccessibility)
@@ -207,9 +209,9 @@ private struct SetupCard: View {
         HStack(spacing: 10) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle").foregroundStyle(done ? .white : Theme.red)
             Text(name).fontWeight(.medium)
-            Note(why)
+            Caption(why)
             Spacer()
-            if done { Note("On") } else { Button("Allow…", action: action).buttonStyle(PillButton()) }
+            if done { Caption("On") } else { Button("Allow…", action: action).buttonStyle(PillButton()) }
         }
     }
 }
@@ -218,7 +220,7 @@ private struct TopApps: View {
     let apps: [StatsSummary.App]
 
     var body: some View {
-        if apps.isEmpty { Note("Apps you dictate into will appear here.") }
+        if apps.isEmpty { Caption("Apps you dictate into will appear here.") }
         VStack(spacing: 0) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
                 let info = AppInfo.find(app.id)
@@ -250,7 +252,7 @@ private struct TidyUpSwitch: View {
         Toggle(isOn: $isOn) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Take out ums, stumbles and corrections").font(.system(size: 14, weight: .medium))
-                Note("“Um, let’s meet at 2, actually 3” becomes “Let’s meet at 3”.")
+                Caption("“Um, let’s meet at 2, actually 3” becomes “Let’s meet at 3”.")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -294,7 +296,7 @@ private struct HistoryList: View {
             .buttonStyle(PillButton())
         }
         Spacer(minLength: 0)
-        Note("Your words are deleted after 20 minutes. Audio is never saved.")
+        Caption("Your words are deleted after 20 minutes. Audio is never saved.")
     }
 }
 

@@ -2,7 +2,7 @@
 
 Private dictation for Mac. Tap a key, talk, press Enter, and your words are typed and sent in whatever app you're using.
 
-Everything happens on your Mac. Murmur has no internet access, saves no audio, and forgets your words after 20 minutes.
+Everything happens on your Mac. Murmur has no internet access, saves no audio, and forgets what you dictate after 20 minutes. Only notes you choose to save are kept.
 
 ![Your words appear in the notch as you speak](docs/notch.png)
 
@@ -10,6 +10,7 @@ Everything happens on your Mac. Murmur has no internet access, saves no audio, a
 
 - **One tap to talk.** Tap right Option and speak. Enter pastes and sends, Option pastes only, Esc cancels.
 - **Live words in the notch.** See what it heard while you're still talking. Works over full-screen apps.
+- **Quick notes.** Double-tap right Option anywhere to save a note instead of pasting. Notes open in a small window that floats over full-screen apps.
 - **Tidy-up.** "Um, let's meet at 2, actually 3" becomes "Let's meet at 3". English only, and you can switch it off.
 - **Fast.** A short sentence takes about 0.05 seconds to turn into text on an M4 Pro.
 - **Dashboard.** Words, time saved, speaking speed, streak and top apps. If you used Spokenly, your past totals carry over.
@@ -75,7 +76,7 @@ See [Confinement.swift](Sources/Murmur/Confinement.swift), or check for yourself
 /Applications/Murmur.app/Contents/MacOS/Murmur --check-access
 ```
 
-It keeps two small files in `~/Library/Application Support/Murmur`: word counts with the date, length and app of each dictation, and daily totals from Spokenly if you used it. Neither contains what you said.
+It keeps two small files in `~/Library/Application Support/Murmur`: word counts with the date, length and app of each dictation, and daily totals from Spokenly if you used it. Neither contains what you said. If you save notes, they're in `notes.json` in the same folder until you delete them.
 
 ## Uninstall
 

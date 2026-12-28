@@ -3,7 +3,7 @@ import Foundation
 
 enum DictationMode { case idle, listening, transcribing }
 
-enum KeyAction: Equatable { case toggle, send, cancel }
+enum KeyAction: Equatable { case toggle, note, send, cancel }
 
 /// Decides what each key press means. Pure logic, so it can be tested without a keyboard.
 struct KeyGesture {
@@ -12,9 +12,11 @@ struct KeyGesture {
     static let escape: Int64 = 53
     static let rightOptionFlag: UInt64 = 0x40
     static let maxTap: TimeInterval = 0.5
+    static let doubleTap: TimeInterval = 0.4
     static let otherModifiers: CGEventFlags = [.maskCommand, .maskControl, .maskShift]
 
     private var optionDown: (time: TimeInterval, presses: UInt32)?
+    private var lastTap: TimeInterval?
     private var swallowedKeys: Set<Int64> = []
 
     var isHoldingKey: Bool { !swallowedKeys.isEmpty }
@@ -33,6 +35,12 @@ struct KeyGesture {
             }
             defer { optionDown = nil }
             guard let down = optionDown, time - down.time <= Self.maxTap, presses == down.presses else { return (nil, false) }
+            // The first tap has already started listening, so a second one only changes where the words go.
+            if mode == .listening, let last = lastTap, time - last <= Self.doubleTap {
+                lastTap = nil
+                return (.note, false)
+            }
+            lastTap = time
             return (.toggle, false)
 
         case .keyDown:

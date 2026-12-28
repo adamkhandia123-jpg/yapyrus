@@ -27,7 +27,7 @@ Run these with `/Applications/Murmur.app/Contents/MacOS/Murmur`:
 
 - Add a test for anything you fix or change in the logic.
 - Include a picture for anything visible.
-- Keep the privacy promises in the README: no network, no saved audio, no saved words. Open an issue first if a feature would need more access.
+- Keep the privacy promises in the README: no network, no saved audio, and no saved words except notes. Open an issue first if a feature would need more access.
 
 ## Good first ideas
 

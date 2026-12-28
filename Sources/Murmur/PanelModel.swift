@@ -12,6 +12,7 @@ final class PanelModel {
     var phase: PanelPhase = .hidden
     var appName = ""
     var appIcon: NSImage?
+    var isNote = false
     private var appID: pid_t?
     /// Whole seconds, so the panel redraws only when the clock changes.
     var elapsed = 0
@@ -24,6 +25,7 @@ final class PanelModel {
     @ObservationIgnored let track = LevelTrack()
 
     func begin(for app: NSRunningApplication?) {
+        isNote = false
         follow(app)
         elapsed = 0
         forgetWords()

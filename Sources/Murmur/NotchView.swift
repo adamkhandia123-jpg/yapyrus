@@ -127,8 +127,8 @@ struct NotchView: View {
 
     private var hints: some View {
         HStack(spacing: 18) {
-            hint(symbol: "return", text: "Send")
-            hint(symbol: "option", text: "Paste only")
+            hint(symbol: "return", text: model.isNote ? "Save note" : "Send")
+            if !model.isNote { hint(symbol: "option", text: "Paste only") }
         }
     }
 
@@ -143,10 +143,10 @@ struct NotchView: View {
     private var spokenStatus: String {
         switch model.phase {
         case .hidden: ""
-        case .listening: "Listening for \(model.appName)"
+        case .listening: model.isNote ? "Listening for a note" : "Listening for \(model.appName)"
         case .transcribing: "Writing your words"
         case .sent: "Sent to \(model.appName)"
-        case .pasted: "Pasted into \(model.appName)"
+        case .pasted: model.isNote ? "Note saved" : "Pasted into \(model.appName)"
         case .message(let text): text
         }
     }
@@ -157,7 +157,10 @@ struct NotchView: View {
 private struct AppIcon: View {
     let model: PanelModel
     var body: some View {
-        if let icon = model.appIcon { Image(nsImage: icon) } else { Color.clear.frame(width: 22, height: 22) }
+        if model.isNote {
+            Image(systemName: "note.text").font(.system(size: 16, weight: .medium)).foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+        } else if let icon = model.appIcon { Image(nsImage: icon) } else { Color.clear.frame(width: 22, height: 22) }
     }
 }
 

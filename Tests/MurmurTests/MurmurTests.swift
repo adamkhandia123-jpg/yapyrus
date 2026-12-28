@@ -200,3 +200,56 @@ struct TidyUpTests {
         #expect(TidyUp.apply(german) == german)
     }
 }
+
+struct DoubleTapTests {
+    let down = CGEventFlags(rawValue: CGEventFlags.maskAlternate.rawValue | KeyGesture.rightOptionFlag)
+
+    private func tap(_ g: inout KeyGesture, at time: Double, mode: DictationMode) -> KeyAction? {
+        _ = g.handle(type: .flagsChanged, key: 61, flags: down, time: time, presses: 0, mode: mode)
+        return g.handle(type: .flagsChanged, key: 61, flags: [], time: time + 0.05, presses: 0, mode: mode).action
+    }
+
+    @Test func quickSecondTapMakesANote() {
+        var g = KeyGesture()
+        #expect(tap(&g, at: 0, mode: .idle) == .toggle)
+        #expect(tap(&g, at: 0.2, mode: .listening) == .note)
+        #expect(tap(&g, at: 0.4, mode: .listening) == .toggle)
+    }
+
+    @Test func slowSecondTapFinishes() {
+        var g = KeyGesture()
+        #expect(tap(&g, at: 0, mode: .idle) == .toggle)
+        #expect(tap(&g, at: 2, mode: .listening) == .toggle)
+    }
+}
+
+@MainActor struct NotesTests {
+    let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID())/notes.json")
+
+    @Test func savesEditsAndReloads() {
+        let notes = Notes(file: file)
+        notes.add("first")
+        notes.add("second")
+        notes.edit(notes.all[1].id, "first, changed")
+        notes.save()
+        #expect(Notes(file: file).all.map(\.text) == ["second", "first, changed"])
+    }
+
+    @Test func deleteCanBeUndoneInPlace() {
+        let notes = Notes(file: file)
+        for text in ["a", "b", "c"] { notes.add(text) }
+        notes.delete(notes.all[1])
+        #expect(Notes(file: file).all.map(\.text) == ["c", "a"])
+        notes.undoDelete()
+        #expect(Notes(file: file).all.map(\.text) == ["c", "b", "a"])
+        #expect(notes.lastDeleted == nil)
+    }
+
+    @Test func damagedFileIsKept() throws {
+        let folder = file.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: file)
+        #expect(Notes(file: file).all.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).contains { $0.contains("damaged") })
+    }
+}

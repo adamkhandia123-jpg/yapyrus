@@ -12,19 +12,22 @@ final class Dictation {
     private(set) var mode: DictationMode = .idle { didSet { if mode != oldValue { onModeChange() } } }
     var onModeChange: () -> Void = {}
     private let history: History
+    private let notes: Notes
     var onFinished: () -> Void = {}
     private var sendWhenDone = false
+    private var isNote = false { didSet { model.isNote = isNote } }
     private var session = 0
     private var reuse = BatchWindowReuseContext()
     /// Held during a dictation so macOS doesn't slow the app down to save power.
     private var activity: NSObjectProtocol?
     private var startup: Task<Void, Error>?
 
-    init(model: PanelModel, panel: NotchPanel, transcriber: Transcriber, history: History) {
+    init(model: PanelModel, panel: NotchPanel, transcriber: Transcriber, history: History, notes: Notes) {
         self.model = model
         self.panel = panel
         self.transcriber = transcriber
         self.history = history
+        self.notes = notes
         model.track.source = { [recorder] in CGFloat(recorder.level) }
     }
 
@@ -32,6 +35,7 @@ final class Dictation {
         switch (action, mode) {
         case (.toggle, .idle): begin()
         case (.toggle, .listening): finish(send: false)
+        case (.note, .listening): isNote = true
         case (.send, .listening): finish(send: true)
         case (.send, .transcribing): sendWhenDone = true
         case (.cancel, .listening): cancel()
@@ -39,11 +43,17 @@ final class Dictation {
         }
     }
 
-    private func begin() {
+    func startNote() {
+        guard mode == .idle else { return }
+        begin(note: true)
+    }
+
+    private func begin(note: Bool = false) {
         session += 1
         let current = session
         mode = .listening
         sendWhenDone = false
+        isNote = note
         reuse = BatchWindowReuseContext()
         if activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Dictating")
@@ -64,6 +74,7 @@ final class Dictation {
             try? await Task.sleep(for: .milliseconds(20)) // lets the closed notch draw first, so it can grow
             guard session == current, mode == .listening else { return }
             model.begin(for: NSWorkspace.shared.frontmostApplication)
+            model.isNote = isNote
             do { try await startup.value } catch {
                 guard session == current, mode == .listening else { return }
                 mode = .idle
@@ -131,6 +142,13 @@ final class Dictation {
                 let heard = try await transcriber.transcribe(samples, reuse: reuse)
                 let text = TidyUp.isOn ? TidyUp.apply(heard) : heard
                 guard !text.isEmpty else { show("Didn’t catch that", for: 1.5); return }
+                if isNote {
+                    notes.add(text)
+                    record(text, samples: samples, appID: Bundle.main.bundleIdentifier)
+                    model.phase = .pasted
+                    close(after: 0.9)
+                    return
+                }
                 history.add(text, appID: target?.bundleIdentifier)
 
                 guard NSWorkspace.shared.frontmostApplication?.processIdentifier == target?.processIdentifier else {
@@ -139,10 +157,7 @@ final class Dictation {
                     return
                 }
                 Paster.paste(text)
-                try? StatsLog.add(DictationRecord(date: .now, words: StatsLog.wordCount(text),
-                                                  seconds: Double(samples.count) / Recorder.sampleRate,
-                                                  appID: target?.bundleIdentifier))
-                onFinished()
+                record(text, samples: samples, appID: target?.bundleIdentifier)
                 // Give the app time to take the text before pressing Enter.
                 try await Task.sleep(for: .milliseconds(180))
                 let sameApp = NSWorkspace.shared.frontmostApplication?.processIdentifier == target?.processIdentifier
@@ -158,6 +173,12 @@ final class Dictation {
                 show("Something went wrong. Try again", for: 2.5)
             }
         }
+    }
+
+    private func record(_ text: String, samples: [Float], appID: String?) {
+        try? StatsLog.add(DictationRecord(date: .now, words: StatsLog.wordCount(text),
+                                          seconds: Double(samples.count) / Recorder.sampleRate, appID: appID))
+        onFinished()
     }
 
     private func show(_ message: String, for seconds: Double) {

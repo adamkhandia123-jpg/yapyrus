@@ -7,12 +7,14 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
     private let store: StatsStore
     private let setup: Setup
     private let history: History
+    private let openNotes: () -> Void
     private var window: NSWindow?
 
-    init(store: StatsStore, setup: Setup, history: History) {
+    init(store: StatsStore, setup: Setup, history: History, openNotes: @escaping () -> Void) {
         self.store = store
         self.setup = setup
         self.history = history
+        self.openNotes = openNotes
     }
 
     func show() {
@@ -26,7 +28,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
             w.titlebarAppearsTransparent = true
             w.appearance = NSAppearance(named: .darkAqua)
             w.isReleasedWhenClosed = false
-            w.contentViewController = NSHostingController(rootView: DashboardView(store: store, setup: setup, history: history))
+            w.contentViewController = NSHostingController(rootView: DashboardView(store: store, setup: setup, history: history, openNotes: openNotes))
             w.setContentSize(NSSize(width: 920, height: 760))
             w.center()
             w.setFrameAutosaveName("Dashboard")

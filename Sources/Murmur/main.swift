@@ -10,9 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = StatsStore()
     private let setup = Setup()
     private let history = History()
+    private let notes = Notes()
     private lazy var panel = NotchPanel(model: model)
-    private lazy var dictation = Dictation(model: model, panel: panel, transcriber: transcriber, history: history)
-    private lazy var dashboard = DashboardWindow(store: store, setup: setup, history: history)
+    private lazy var dictation = Dictation(model: model, panel: panel, transcriber: transcriber, history: history, notes: notes)
+    private lazy var dashboard = DashboardWindow(store: store, setup: setup, history: history) { [unowned self] in notesWindow.show() }
+    private lazy var notesWindow = NotesWindow(notes: notes) { [unowned self] in dictation.startNote() }
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -71,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                      action: nil, keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Open Dashboard", action: #selector(openDashboard), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Open Notes", action: #selector(openNotes), keyEquivalent: "").target = self
         if !history.entries.isEmpty {
             menu.addItem(withTitle: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "").target = self
         }
@@ -84,11 +87,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         app.addItem(.separator())
         app.addItem(withTitle: "Hide Murmur", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(withTitle: "Quit Murmur", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let window = NSMenu(title: "Window")
         window.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         window.addItem(withTitle: "Minimise", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         let main = NSMenu()
-        for menu in [app, window] {
+        for menu in [app, edit, window] {
             let item = NSMenuItem()
             item.submenu = menu
             main.addItem(item)
@@ -96,6 +107,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return main
     }
 
+    func applicationWillTerminate(_ notification: Notification) { notes.save() }
+
+    @objc private func openNotes() { notesWindow.show() }
     @objc private func openDashboard() { dashboard.show() }
     @objc private func copyLast() { if let last = history.entries.first { Paster.copy(last.text) } }
 }
