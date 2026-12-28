@@ -278,47 +278,104 @@ sealed class DotText : Control
     }
 }
 
-/// A sky of dots: a sun or moon by the time of day, with a sound wave rolling along the bottom. Rests when you can't see it.
-sealed class DotSky : Control
+/// A sky of dots: a sun or moon by the time of day, with a sound wave rolling along the bottom.
+/// The sky is drawn once. Only the strip with the wave, and the dots by the pointer, are ever drawn again.
+sealed class DotSky : Panel
 {
-    const double Pitch = 13;
-    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(50) };
+    const double Pitch = 13, Radius = 3.3;
     static readonly IBrush[] Shades = Enumerable.Range(0, 21).Select(i => Paint.White(i / 20.0)).ToArray();
-    double time;
-    Point? pointer;
-    public int? Hour;
+    static IBrush Shade(double light) => Shades[(int)(Math.Clamp(light, 0, 1) * 20)];
+
+    readonly Still still;
+    readonly Wave wave;
+    readonly Glow glow = new();
+    int? hour;
 
     public DotSky()
     {
         ClipToBounds = true;
-        timer.Tick += (_, _) => { time += 0.05; InvalidateVisual(); };
-        PointerMoved += (_, e) => pointer = e.GetPosition(this);
-        PointerExited += (_, _) => pointer = null;
+        still = new(this);
+        wave = new() { VerticalAlignment = VerticalAlignment.Bottom };
+        Children.Add(still);
+        Children.Add(wave);
+        Children.Add(glow);
+        SizeChanged += (_, e) => wave.Height = Math.Min(e.NewSize.Height, Math.Ceiling(Math.Min(74, 14 + e.NewSize.Height * 0.2) / Pitch) * Pitch + e.NewSize.Height % Pitch);
+        PointerMoved += (_, e) => glow.At = e.GetPosition(this);
+        PointerExited += (_, _) => glow.At = null;
     }
 
-    public bool Moving { set { if (value && !Paint.Still) timer.Start(); else timer.Stop(); } }
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); timer.Stop(); }
+    public int? Hour { set { hour = value; still.InvalidateVisual(); } }
+    int Now => hour ?? DateTime.Now.Hour;
+    public bool Moving { set => wave.Moving = value; }
 
-    public override void Render(DrawingContext c)
+    sealed class Still(DotSky sky) : Control
     {
-        var hour = Hour ?? DateTime.Now.Hour;
-        var sky = Paint.Sky(hour);
-        double w = Bounds.Width, h = Bounds.Height;
-        c.FillRectangle(new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(0, 1, RelativeUnit.Relative), GradientStops = { new(sky[0], 0), new(sky[1], 0.55), new(sky[2], 1) } }, new Rect(Bounds.Size));
-        var night = hour is < 6 or >= 19;
-        double sunX = w * 0.83, sunY = h * 0.36, sun = Math.Min(w * 0.16, h * 0.27);
-        for (var y = Pitch / 2; y < h; y += Pitch)
-            for (var x = Pitch / 2; x < w; x += Pitch)
+        public override void Render(DrawingContext c)
+        {
+            var now = sky.Now;
+            var colors = Paint.Sky(now);
+            double w = Bounds.Width, h = Bounds.Height;
+            c.FillRectangle(new LinearGradientBrush { StartPoint = new(0, 0, RelativeUnit.Relative), EndPoint = new(0, 1, RelativeUnit.Relative), GradientStops = { new(colors[0], 0), new(colors[1], 0.55), new(colors[2], 1) } }, new Rect(Bounds.Size));
+            var night = now is < 6 or >= 19;
+            double sunX = w * 0.83, sunY = h * 0.36, sun = Math.Min(w * 0.16, h * 0.27);
+            for (var y = Pitch / 2; y < h; y += Pitch)
+                for (var x = Pitch / 2; x < w; x += Pitch)
+                {
+                    var far = Math.Sqrt((x - sunX) * (x - sunX) + (y - sunY) * (y - sunY));
+                    var light = 0.05 + 0.13 * Math.Clamp((x / w - 0.4) * 2, 0, 1);
+                    var bite = night ? Math.Sqrt(Math.Pow(x - sunX - sun * 0.5, 2) + Math.Pow(y - sunY + sun * 0.25, 2)) : double.MaxValue;
+                    if (far < sun && bite > sun * 0.85) light = 0.95; else if (far < sun * 2) light += 0.2 * (1 - (far - sun) / sun);
+                    if (night && y < h * 0.6 && (int)(x * 7 + y * 13) % 97 < 3) light = 0.6; // stars
+                    c.DrawEllipse(Shade(light), null, new Point(x, y), Radius, Radius);
+                }
+        }
+    }
+
+    sealed class Wave : Control
+    {
+        readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(66) };
+        double time;
+
+        public Wave()
+        {
+            IsHitTestVisible = false;
+            ClipToBounds = true;
+            timer.Tick += (_, _) => { time += 0.066; InvalidateVisual(); };
+            DetachedFromVisualTree += (_, _) => timer.Stop();
+        }
+
+        public bool Moving { set { if (value && !Paint.Still) timer.Start(); else timer.Stop(); } }
+
+        public override void Render(DrawingContext c)
+        {
+            double h = Bounds.Height, tall = (h - 14) / 2;
+            for (var x = Pitch / 2; x < Bounds.Width; x += Pitch)
             {
-                double far = Math.Sqrt((x - sunX) * (x - sunX) + (y - sunY) * (y - sunY));
-                var light = 0.05 + 0.13 * Math.Clamp((x / w - 0.4) * 2, 0, 1);
-                var bite = night ? Math.Sqrt(Math.Pow(x - sunX - sun * 0.5, 2) + Math.Pow(y - sunY + sun * 0.25, 2)) : double.MaxValue;
-                if (far < sun && bite > sun * 0.85) light = 0.95; else if (far < sun * 2) light += 0.2 * (1 - (far - sun) / sun);
-                var wave = h - 14 - Math.Min(30, h * 0.1) * (1 + Math.Sin(x / 46 + time * 0.9)) * (0.6 + 0.4 * Math.Sin(x / 121 - time * 0.4));
-                if (y > wave) light = Math.Max(light, 0.42 + 0.2 * Math.Sin(x / 60 - time));
-                if (night && y < h * 0.6 && (int)(x * 7 + y * 13) % 97 < 3) light = 0.35 + 0.35 * Math.Sin(time * 1.4 + x);
-                if (pointer is { } p) light += 0.7 * Math.Max(0, 1 - Math.Sqrt((x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y)) / 85);
-                c.DrawEllipse(Shades[(int)(Math.Clamp(light, 0, 1) * 20)], null, new Point(x, y), 3.3, 3.3);
+                var top = h - 14 - tall * (1 + Math.Sin(x / 46 + time * 0.9)) * (0.6 + 0.4 * Math.Sin(x / 121 - time * 0.4));
+                var brush = Shade(0.42 + 0.2 * Math.Sin(x / 60 - time));
+                for (var y = h - Pitch / 2; y > top; y -= Pitch) c.DrawEllipse(brush, null, new Point(x, y), Radius, Radius);
             }
+        }
+    }
+
+    /// Dots near the pointer light up.
+    sealed class Glow : Control
+    {
+        Point? at;
+        public Glow() => IsHitTestVisible = false;
+        public Point? At { set { at = value; InvalidateVisual(); } }
+
+        public override void Render(DrawingContext c)
+        {
+            if (at is not { } p) return;
+            const double reach = 85;
+            double Snap(double v) => Math.Max(0, Math.Floor((v - reach) / Pitch)) * Pitch + Pitch / 2;
+            for (var y = Snap(p.Y); y < Math.Min(Bounds.Height, p.Y + reach); y += Pitch)
+                for (var x = Snap(p.X); x < Math.Min(Bounds.Width, p.X + reach); x += Pitch)
+                {
+                    var near = 1 - Math.Sqrt((x - p.X) * (x - p.X) + (y - p.Y) * (y - p.Y)) / reach;
+                    if (near > 0) c.DrawEllipse(Shade(0.75 * near), null, new Point(x, y), Radius, Radius);
+                }
+        }
     }
 }

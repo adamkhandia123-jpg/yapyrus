@@ -61,7 +61,7 @@ sealed class MainWindow : Window
     {
         this.brain = brain;
         Title = "Yapyrus";
-        Width = 980; Height = 840; MinWidth = 880; MinHeight = 640;
+        Width = 980; Height = 840; MinWidth = 720; MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Paint.Ink;
         FontFamily = Paint.Font;
@@ -90,11 +90,27 @@ sealed class MainWindow : Window
     {
         var hidden = !IsVisible;
         Go(page, !hidden);
+        if (!placed) { placed = true; FitScreen(); }
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         if (hidden) ((HomePage)pages[0]).Sweep();
     }
+
+    bool placed;
+
+    /// The whole window, with its title bar, has to fit on a small laptop too.
+    void FitScreen()
+    {
+        if ((Screens.ScreenFromWindow(this) ?? Screens.Primary) is not { } screen) return;
+        double wide = screen.WorkingArea.Width / screen.Scaling, tall = screen.WorkingArea.Height / screen.Scaling;
+        (Width, Height) = Fitted(wide, tall);
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Position = new(screen.WorkingArea.X + (int)((wide - Width) / 2 * screen.Scaling), screen.WorkingArea.Y + (int)(Math.Max(0, tall - Height - TitleBar) / 2 * screen.Scaling));
+    }
+
+    const double TitleBar = 32;
+    public static (double Width, double Height) Fitted(double wide, double tall) => (Math.Clamp(wide - 24, 720, 980), Math.Clamp(tall - TitleBar - 16, 480, 840));
 
     /// Nothing moves while you're looking at something else, so it costs nothing.
     void Rest(bool resting) { for (var i = 0; i < pages.Length; i++) pages[i].Showing = !resting && welcome is null && Math.Abs(position - i) < 0.5; }

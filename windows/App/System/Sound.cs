@@ -123,14 +123,17 @@ sealed class Speaker
             voice.SetOutputToDefaultAudioDevice();
             voice.SelectVoiceByHints(VoiceGender.NotSet, VoiceAge.NotSet, 0, System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
             voice.Rate = 1;
-            voice.SpeakCompleted += (_, _) => finished?.TrySetResult();
+            voice.SpeakCompleted += (_, e) =>
+            {
+                // Without a speaker it gives up straight away. The words are then shown to read instead.
+                if (e.Error is not null) finished?.TrySetException(e.Error); else finished?.TrySetResult();
+            };
         }
         void Show(object? _, SpeakProgressEventArgs e) => showing(text[..Math.Min(text.Length, e.CharacterPosition + e.CharacterCount)]);
         voice.SpeakProgress += Show;
         finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
         voice.SpeakAsync(text);
-        await finished.Task;
-        voice.SpeakProgress -= Show;
+        try { await finished.Task; } finally { voice.SpeakProgress -= Show; }
     }
 
     public void Hush() { voice?.SpeakAsyncCancelAll(); finished?.TrySetResult(); }

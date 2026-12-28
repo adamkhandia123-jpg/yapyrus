@@ -103,6 +103,9 @@ static class Program
         brain.Show(Page.Home);
         await Task.Delay(2500);
         Picture("1-home");
+        var (work, _, scale) = Win32.Display(Win32.MonitorFromPoint(default, 1));
+        Win32.GetWindowRect(window!.TryGetPlatformHandle()!.Handle, out var place);
+        Check("The whole window fits this screen", place.Top >= work.Y && place.Bottom <= work.Bottom + 8 * scale, $"{place.Box} in {work}");
         foreach (var page in new[] { Page.Notes, Page.Settings }) { brain.Show(page); await Task.Delay(1200); Picture($"2-{page}"); }
         window!.WindowState = Avalonia.Controls.WindowState.Maximized;
         await Task.Delay(700);
@@ -215,7 +218,7 @@ static class Program
         await Until(() => brain.Dictation.Mode == Mode.Answering, 2);
         await Task.Delay(1500);
         Picture("10-speaking");
-        Check("The spoken update finishes", await Until(() => brain.Dictation.Mode == Mode.Idle, 40), $"{clock.Elapsed.TotalSeconds:0.0}s");
+        Check("The spoken update stays long enough to read", await Until(() => brain.Dictation.Mode == Mode.Idle, 40) && clock.Elapsed.TotalSeconds > 3, $"{clock.Elapsed.TotalSeconds:0.0}s");
 
         Desktop.OpensAtLogin = true;
         var set = Desktop.OpensAtLogin;

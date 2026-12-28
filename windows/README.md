@@ -4,7 +4,7 @@ The Windows version of [Yapyrus](../README.md). Tap right Ctrl, talk, and press 
 
 ## Install
 
-You need Windows 10 (version 1809) or later on a 64-bit PC, about 1 GB of space, and 8 GB of memory or more.
+You need Windows 10 (version 1809) or later on a 64-bit PC, about 1 GB of space, and 8 GB of memory or more. It uses about 1 GB of memory while it's open, because the speech model stays ready.
 
 1. Download [**Yapyrus-Setup.exe**](https://github.com/adamkhandia123-jpg/yapyrus/releases/latest/download/Yapyrus-Setup.exe) and open it. It's large because the speech model is inside.
 2. Windows may say it protected your PC, because the app isn't signed (that needs a paid certificate). Click **More info**, then **Run anyway**. Only do this if you downloaded it from this page.
