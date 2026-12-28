@@ -1,0 +1,14 @@
+name: Windows
+on:
+  push:
+    branches: [windows]
+    paths: ["windows/**", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - run: Write-Host "hello from $env:OS"; Get-CimInstance Win32_OperatingSystem | Select-Object Caption; dotnet --version
