@@ -22,17 +22,22 @@ jobs:
         run: ./windows/build.ps1 -Installer
       - name: Try it for real
         if: always()
+        timeout-minutes: 8
         run: |
           dotnet build windows/Checks -c Release -o checks
           ./checks/Checks.exe results windows/speech
       - name: Install it and open it
         if: always()
+        timeout-minutes: 6
         shell: pwsh
         run: |
           $log = "results/install.txt"
-          Start-Process windows/out/Yapyrus-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          # Not -Wait: that would also wait for Yapyrus, which the installer opens and which stays open.
+          (Start-Process windows/out/Yapyrus-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES' -PassThru).WaitForExit(180000) | Out-Null
+          Start-Sleep 3
+          "opened by the installer: $([bool](Get-Process Yapyrus -ErrorAction SilentlyContinue))" | Tee-Object results/install.txt
           $exe = "$env:LOCALAPPDATA\Programs\Yapyrus\Yapyrus.exe"
-          "installed: $(Test-Path $exe)" | Tee-Object $log
+          "installed: $(Test-Path $exe)" | Tee-Object $log -Append
           "installer size: $([math]::Round((Get-Item windows/out/Yapyrus-Setup.exe).Length / 1MB)) MB" | Tee-Object $log -Append
           Get-Process Yapyrus -ErrorAction SilentlyContinue | Stop-Process -Force
           $t = [Diagnostics.Stopwatch]::StartNew()
@@ -48,7 +53,7 @@ jobs:
           $second = Start-Process $exe -PassThru; Start-Sleep 3
           "second copy closed itself: $($second.HasExited)" | Tee-Object $log -Append
           Stop-Process -Name Yapyrus -Force; Start-Sleep 1
-          Start-Process "$env:LOCALAPPDATA\Programs\Yapyrus\unins000.exe" '/VERYSILENT' -Wait; Start-Sleep 2
+          Start-Process "$env:LOCALAPPDATA\Programs\Yapyrus\unins000.exe" '/VERYSILENT'; Start-Sleep 12
           "uninstalled: $(-not (Test-Path $exe))" | Tee-Object $log -Append
       - name: Keep the results
         if: always()
