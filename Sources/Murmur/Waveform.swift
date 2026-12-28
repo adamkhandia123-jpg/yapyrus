@@ -75,7 +75,6 @@ final class WaveformView: NSView {
                 let bar = CALayer()
                 bar.backgroundColor = .white
                 bar.cornerRadius = Self.barWidth / 2
-                // Starts as a quiet row of dots across the panel.
                 bar.frame = Self.frame(slot: i - 79, height: 3)
                 slide.addSublayer(bar)
                 return bar

@@ -13,9 +13,6 @@ Run these with `/Applications/Murmur.app/Contents/MacOS/Murmur`:
 | Option | What it does |
 |---|---|
 | `--transcribe a.wav` | Prints the text of a recording |
-| `--live a.wav` | Replays a recording as if it were being spoken, and times the live words |
-| `--demo` | Plays the notch invisibly and reports late frames |
-| `--dashboard-picture out.png` | Draws the dashboard with sample numbers |
 | `--check-access` | Shows what the app is blocked from |
 
 ## Where things are

@@ -58,7 +58,6 @@ struct NotchView: View {
             if tall {
                 VStack(spacing: 8) {
                     Waveform(track: model.track).frame(height: 30)
-                    // The key reminders make way for your words as soon as there are some.
                     if live {
                         LiveWords(model: model)
                             .transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.12)))

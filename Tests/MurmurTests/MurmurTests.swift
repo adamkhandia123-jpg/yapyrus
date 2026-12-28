@@ -70,7 +70,7 @@ struct StatsLogTests {
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).jsonl")
         defer { try? FileManager.default.removeItem(at: file) }
         for n in 1...2 {
-            try StatsLog.add(DictationRecord(date: .now, words: n, seconds: 1, appID: nil, appName: "Notes"), to: file)
+            try StatsLog.add(DictationRecord(date: .now, words: n, seconds: 1, appID: nil), to: file)
         }
         #expect(try String(contentsOf: file, encoding: .utf8).split(separator: "\n").count == 2)
     }
@@ -154,8 +154,8 @@ struct LiveTextTests {
     @Test func deletesAfterTwentyMinutes() {
         let history = History()
         let start = Date.now
-        history.add("old", appID: nil, appName: nil, at: start)
-        history.add("new", appID: nil, appName: nil, at: start.addingTimeInterval(600))
+        history.add("old", appID: nil, at: start)
+        history.add("new", appID: nil, at: start.addingTimeInterval(600))
         history.deleteExpired(now: start.addingTimeInterval(1199))
         #expect(history.entries.map(\.text) == ["new", "old"])
         history.deleteExpired(now: start.addingTimeInterval(1200))
@@ -166,7 +166,7 @@ struct LiveTextTests {
 
     @Test func cleansUpByItself() async throws {
         let history = History()
-        history.add("about to expire", appID: nil, appName: nil, at: .now.addingTimeInterval(-History.lifetime + 0.2))
+        history.add("about to expire", appID: nil, at: .now.addingTimeInterval(-History.lifetime + 0.2))
         #expect(history.entries.count == 1)
         try await Task.sleep(for: .seconds(1.6))
         #expect(history.entries.isEmpty)

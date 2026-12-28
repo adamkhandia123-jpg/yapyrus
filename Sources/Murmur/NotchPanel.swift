@@ -10,7 +10,6 @@ final class NotchPanel {
     private var warming: Task<Void, Never>?
     private var shownNotch: NotchGeometry?
     private static let size = NSSize(width: 560, height: 230)
-    private var restingAlpha: CGFloat = 1
 
     init(model: PanelModel) {
         self.model = model
@@ -38,7 +37,7 @@ final class NotchPanel {
     func present() {
         warming?.cancel()
         place()
-        panel.alphaValue = restingAlpha
+        panel.alphaValue = 1
         if !isOnScreen {
             // macOS can leave a window behind on another desktop, such as when a full-screen
             // app is in front. A new window always opens on the current one.
@@ -49,7 +48,7 @@ final class NotchPanel {
             panel = Self.makePanel()
             panel.contentView = content
             place()
-            panel.alphaValue = restingAlpha
+            panel.alphaValue = 1
             NSLog("Murmur: notch was on another desktop, reopened it here")
         }
     }
@@ -72,7 +71,7 @@ final class NotchPanel {
     }
 
     /// Asks the window server what is really showing, rather than trusting the window's own flags.
-    var isOnScreen: Bool {
+    private var isOnScreen: Bool {
         let shown = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
         return shown.contains { $0[kCGWindowNumber as String] as? Int == panel.windowNumber }
     }
@@ -89,14 +88,6 @@ final class NotchPanel {
             model.phase = .hidden
         }
     }
-
-    /// Test runs are practically invisible, or tucked behind every other window for a picture.
-    func hideForTesting(behind: Bool) {
-        if behind { panel.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) + 1) } else { restingAlpha = 0.01 }
-    }
-
-    var contentView: NSView? { panel.contentView }
-    var windowNumber: Int { panel.windowNumber }
 
     /// Turns clear but stays in place on every desktop, ready to open at once.
     func dismiss() { panel.alphaValue = 0 }

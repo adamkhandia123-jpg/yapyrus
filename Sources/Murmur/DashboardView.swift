@@ -79,7 +79,6 @@ private struct Note: View {
     }
 }
 
-/// Each day is a column of dots, and today is red.
 private struct DotChart: View {
     let days: [StatsSummary.Day]
     @State private var hovered: Date?

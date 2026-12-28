@@ -20,7 +20,7 @@ enum Confinement {
         let library = home + "/Library"
         let own = ["/Application Support/Murmur", "/Caches/local.murmur.app", "/Caches/Murmur",
                    "/HTTPStorages/local.murmur.app", "/Saved Application State/local.murmur.app.savedState"]
-        let readable = ["/Application Support/FluidAudio/Models/parakeet-ultra", "/Preferences", "/Fonts",
+        let readable = ["/Application Support/FluidAudio/Models/parakeet-ultra", "/Fonts",
                         "/Keyboard Layouts", "/Input Methods", "/Colors"]
         func paths(_ list: [String]) -> String { list.map { "(subpath \"\(library)\($0)\")" }.joined(separator: " ") }
         return """
@@ -32,6 +32,7 @@ enum Confinement {
         (deny file-read-data file-write* (subpath "/Users") (subpath "/Volumes"))
         (allow file-read-data (subpath "\(home)/Applications")
             (literal "\(library)/Application Support/Spokenly/dictation_stats_local.json") \(paths(readable)))
+        (allow file-read-data (regex #"^\(NSRegularExpression.escapedPattern(for: library))/Preferences/(ByHost/)?\\.GlobalPreferences"))
         (allow file-read-data file-write* \(paths(own))
             (regex #"^\(NSRegularExpression.escapedPattern(for: library))/Preferences/local\\.murmur\\.app\\.plist"))
         """
@@ -42,7 +43,7 @@ enum Confinement {
         print("confined: \(active)")
         let home = NSHomeDirectory()
         for folder in ["Pictures", "Pictures/Photos Library.photoslibrary", "Documents", "Desktop", "Downloads",
-                       "Library/Messages", "Library/Mail", "Library/Application Support/Spokenly/History", ".ssh"] {
+                       "Library/Messages", "Library/Mail", "Library/Preferences", "Library/Application Support/Spokenly/History", ".ssh"] {
             let handle = opendir(home + "/" + folder)
             print("  \(folder): \(handle == nil ? "blocked (\(String(cString: strerror(errno))))" : "OPEN")")
             if let handle { closedir(handle) }

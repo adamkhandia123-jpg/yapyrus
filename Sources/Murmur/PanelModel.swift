@@ -15,7 +15,6 @@ final class PanelModel {
     private var appID: pid_t?
     /// Whole seconds, so the panel redraws only when the clock changes.
     var elapsed = 0
-    /// What has been heard so far, while still speaking.
     private(set) var liveText = ""
     private(set) var liveLines = 0
     static let liveFont = NSFont.systemFont(ofSize: 13, weight: .medium)
@@ -79,7 +78,6 @@ final class PanelModel {
         if seconds != elapsed { elapsed = seconds }
     }
 
-    /// Shows the app that will receive the text.
     func follow(_ app: NSRunningApplication?) {
         guard appID != app?.processIdentifier else { return }
         appID = app?.processIdentifier

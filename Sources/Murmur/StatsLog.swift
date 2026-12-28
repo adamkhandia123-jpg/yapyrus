@@ -6,7 +6,6 @@ struct DictationRecord: Codable, Equatable {
     var words: Int
     var seconds: Double
     var appID: String?
-    var appName: String?
 }
 
 enum StatsLog {

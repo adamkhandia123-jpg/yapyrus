@@ -10,17 +10,15 @@ final class History {
         let date: Date
         let text: String
         let appID: String?
-        let appName: String?
     }
 
     static let lifetime: TimeInterval = 20 * 60
 
-    /// Newest first.
     private(set) var entries: [Entry] = []
     @ObservationIgnored private var cleanup: Task<Void, Never>?
 
-    func add(_ text: String, appID: String?, appName: String?, at date: Date = .now) {
-        entries.insert(Entry(date: date, text: text, appID: appID, appName: appName), at: 0)
+    func add(_ text: String, appID: String?, at date: Date = .now) {
+        entries.insert(Entry(date: date, text: text, appID: appID), at: 0)
         scheduleCleanup()
     }
 

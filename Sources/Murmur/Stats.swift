@@ -1,12 +1,10 @@
 import Foundation
 import Observation
 
-/// Totals for one calendar day.
 struct DayTotal: Codable, Equatable {
     var words = 0
     var dictations = 0
     var seconds = 0.0
-    /// Words by app bundle ID.
     var apps: [String: Int] = [:]
 
     mutating func add(_ other: DayTotal) {
@@ -116,9 +114,6 @@ enum SpokenlyImport {
 @MainActor @Observable
 final class StatsStore {
     private(set) var summary = StatsSummary()
-
-    /// Made-up numbers, for pictures.
-    func show(_ sample: StatsSummary) { summary = sample }
 
     func reload() async {
         summary = await Task.detached(priority: .userInitiated) {

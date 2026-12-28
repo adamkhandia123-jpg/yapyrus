@@ -14,10 +14,8 @@ final class Recorder: @unchecked Sendable {
     private var samples: [Float] = []
     private var latestLevel: Float = 0
 
-    /// Loudness of the most recent sound, 0...1.
     var level: Float { lock.withLock { latestLevel } }
 
-    /// Everything recorded so far, while recording carries on.
     func soFar() -> [Float] { lock.withLock { samples } }
 
     func start() async throws {

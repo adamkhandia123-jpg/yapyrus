@@ -1,7 +1,6 @@
 import FluidAudio
 import Foundation
 
-/// Turns sound into text on this Mac with Parakeet Ultra.
 actor Transcriber {
     private var loading: Task<AsrManager, Error>?
 

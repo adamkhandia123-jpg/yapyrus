@@ -24,7 +24,6 @@ final class KeyListener {
         return isRunning
     }
 
-    /// Switches the ordinary keys on for a dictation, and off again after it.
     func modeChanged() {
         guard let keyTap else { return }
         let needed = mode() != .idle || gesture.isHoldingKey
@@ -58,7 +57,7 @@ final class KeyListener {
                                     key: event.getIntegerValueField(.keyboardEventKeycode),
                                     flags: event.flags,
                                     time: ProcessInfo.processInfo.systemUptime,
-                                    presses: Self.pressCount(),
+                                    presses: type == .flagsChanged ? Self.pressCount() : 0,
                                     mode: mode())
         if let action = result.action {
             // Leave the callback at once: the whole keyboard waits on it.

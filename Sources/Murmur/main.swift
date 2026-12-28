@@ -120,34 +120,6 @@ func transcribeFiles(_ paths: [String]) async -> Int32 {
 
 Confinement.begin()
 
-/// `Murmur --live file.wav` replays a recording as if it were being spoken, to time the live words.
-func replayLive(_ path: String) async -> Int32 {
-    do {
-        let transcriber = Transcriber()
-        try await transcriber.prepare()
-        let samples = try AudioConverter().resampleAudioFile(URL(fileURLWithPath: path))
-        let reuse = BatchWindowReuseContext()
-        var slowest = 0.0, total = 0.0, looks = 0
-        for end in stride(from: 9_600, to: samples.count, by: 8_000) {
-            let start = Date()
-            let text = try await transcriber.transcribe(Array(samples[..<end]), reuse: reuse)
-            let took = Date().timeIntervalSince(start)
-            slowest = max(slowest, took); total += took; looks += 1
-            if looks % 6 == 1 { print(String(format: "%5.1fs in, %.3fs | …%@", Double(end) / 16_000, took, String(text.suffix(60)))) }
-        }
-        let start = Date()
-        let live = try await transcriber.transcribe(samples, reuse: reuse)
-        let final = Date().timeIntervalSince(start)
-        let plain = try await transcriber.transcribe(samples)
-        print(String(format: "%.0fs of speech: average look %.3fs, slowest %.3fs, final %.3fs, same as a normal pass: %@",
-                     Double(samples.count) / 16_000, total / Double(max(looks, 1)), slowest, final, live == plain ? "yes" : "NO"))
-        return 0
-    } catch {
-        print("failed: \(error)")
-        return 1
-    }
-}
-
 let arguments = CommandLine.arguments
 if arguments.contains("--check-access") {
     Confinement.report()
@@ -158,23 +130,8 @@ if arguments.count > 2, arguments[1] == "--transcribe" {
     dispatchMain()
 }
 
-if arguments.count > 2, arguments[1] == "--live" {
-    Task.detached { exit(await replayLive(arguments[2])) }
-    dispatchMain()
-}
-
 MainActor.assumeIsolated {
     let app = NSApplication.shared
-    if arguments.count > 2, arguments[1] == "--dashboard-picture" {
-        app.setActivationPolicy(.accessory)
-        Task { await Demo.pictureDashboard(to: arguments[2]); exit(0) }
-        app.run()
-    }
-    if arguments.contains("--demo") {
-        app.setActivationPolicy(arguments.contains("--regular") ? .regular : .accessory)
-        Task { await Demo().run(); exit(0) }
-        app.run()
-    }
     let delegate = AppDelegate()
     app.delegate = delegate
     app.setActivationPolicy(.accessory)

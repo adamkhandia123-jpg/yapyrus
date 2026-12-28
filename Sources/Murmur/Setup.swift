@@ -2,7 +2,6 @@ import AppKit
 import AVFoundation
 import Observation
 
-/// What still has to be switched on before dictation works.
 @MainActor @Observable
 final class Setup {
     var microphone = false

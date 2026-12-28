@@ -17,7 +17,6 @@ struct KeyGesture {
     private var optionDown: (time: TimeInterval, presses: UInt32)?
     private var swallowedKeys: Set<Int64> = []
 
-    /// True while a key Murmur has hidden from other apps is still held down.
     var isHoldingKey: Bool { !swallowedKeys.isEmpty }
 
     /// `presses` counts every key and click so far; if it moved, Option was used with something else.

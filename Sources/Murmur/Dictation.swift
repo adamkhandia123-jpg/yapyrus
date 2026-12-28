@@ -2,7 +2,6 @@ import FluidAudio
 import AppKit
 import AVFoundation
 
-/// Runs one dictation from the first key tap to the pasted text.
 @MainActor
 final class Dictation {
     private let model: PanelModel
@@ -132,7 +131,7 @@ final class Dictation {
                 let heard = try await transcriber.transcribe(samples, reuse: reuse)
                 let text = TidyUp.isOn ? TidyUp.apply(heard) : heard
                 guard !text.isEmpty else { show("Didn’t catch that", for: 1.5); return }
-                history.add(text, appID: target?.bundleIdentifier, appName: target?.localizedName)
+                history.add(text, appID: target?.bundleIdentifier)
 
                 guard NSWorkspace.shared.frontmostApplication?.processIdentifier == target?.processIdentifier else {
                     Paster.copy(text)
@@ -142,7 +141,7 @@ final class Dictation {
                 Paster.paste(text)
                 try? StatsLog.add(DictationRecord(date: .now, words: StatsLog.wordCount(text),
                                                   seconds: Double(samples.count) / Recorder.sampleRate,
-                                                  appID: target?.bundleIdentifier, appName: target?.localizedName))
+                                                  appID: target?.bundleIdentifier))
                 onFinished()
                 // Give the app time to take the text before pressing Enter.
                 try await Task.sleep(for: .milliseconds(180))

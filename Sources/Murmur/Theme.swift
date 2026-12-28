@@ -39,7 +39,6 @@ struct Sky: View {
     }
 }
 
-/// Numbers drawn from round dots on a 5 by 7 grid.
 struct DotText: View {
     let text: String
     var dot: CGFloat = 4
@@ -91,7 +90,6 @@ struct DotText: View {
     }
 }
 
-/// A frosted card with a small heading, in the style of Weather.
 struct Card<Content: View>: View {
     let title: String
     let symbol: String
