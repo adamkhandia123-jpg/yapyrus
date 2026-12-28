@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// First run: say hello, get the two permissions, pick a look, and try it for real.
+/// First run: say hello, get the two permissions, and try it for real.
 struct Welcome: View {
     let setup: Setup
     let clash: KeyClash
@@ -9,12 +9,13 @@ struct Welcome: View {
     @State private var step = Step.hello
     @State private var forwards = true
     @State private var spoken = ""
-    @AppStorage(DisplayStyle.setting) private var style = DisplayStyle.automatic
+    /// Suggested the first time. After that it shows what you chose.
+    @State private var atLogin = UserDefaults.standard.bool(forKey: Welcome.setting) ? LoginItem.isOn : true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let setting = "welcomed"
 
-    enum Step: Int, CaseIterable { case hello, microphone, accessibility, look, attempt, done }
+    enum Step: Int, CaseIterable { case hello, microphone, accessibility, attempt, done }
 
     var body: some View {
         ZStack {
@@ -57,7 +58,7 @@ struct Welcome: View {
         case .hello:
             VStack(alignment: .leading, spacing: 26) {
                 Hello()
-                words("Talk, and your Mac types.", "Yapyrus turns your voice into text in any app. It works offline, and nothing you say ever leaves this Mac.")
+                words("Talk, and your Mac types.", "It works offline, and nothing you say ever leaves this Mac. Two quick switches and you’re ready.")
             }
         case .microphone:
             VStack(alignment: .leading, spacing: 26) {
@@ -66,15 +67,8 @@ struct Welcome: View {
             }
         case .accessibility:
             VStack(alignment: .leading, spacing: 26) {
-                words("Then, let it type for you", "macOS calls this Accessibility. Yapyrus needs it to notice the Option key and paste your words. Switch on Yapyrus in the list that opens.")
-                if setup.accessibility { ready("That’s on") } else { Button("Open System Settings", action: setup.openAccessibility).buttonStyle(BigButton()) }
-            }
-        case .look:
-            VStack(alignment: .leading, spacing: 22) {
-                words("Pick a look", "This is where Yapyrus appears while you talk. You can change it later in Settings.")
-                StyleGrid(chosen: $style)
-                    .padding(14)
-                    .background(.black.opacity(0.55), in: .rect(cornerRadius: 26, style: .continuous))
+                words("Then, let it type for you", "macOS calls this Accessibility. Press the button, choose Open System Settings, and a guide will show you the one switch to press.")
+                if setup.accessibility { ready("That’s on") } else { Button("Allow typing", action: setup.openAccessibility).buttonStyle(BigButton()) }
             }
         case .attempt: Practice(text: $spoken, ready: setup.ready, clash: clash, key: key)
         case .done:
@@ -86,6 +80,7 @@ struct Welcome: View {
                     tip("That key twice", "saves a note")
                     tip("“Papyrus, open Safari”", "gives a command")
                 }
+                Toggle("Open Yapyrus when I log in", isOn: $atLogin).toggleStyle(.switch).tint(Theme.red).font(.system(size: 16))
             }
         }
     }
@@ -95,7 +90,10 @@ struct Welcome: View {
             if step != .hello { Button("Back") { go(-1) }.buttonStyle(PillButton(overPicture: true)) }
             Spacer()
             if step == .done {
-                Button("Start using Yapyrus", action: finish).buttonStyle(BigButton()).keyboardShortcut(.defaultAction)
+                Button("Start using Yapyrus") {
+                    if atLogin != LoginItem.isOn { _ = LoginItem.set(atLogin) }
+                    finish()
+                }.buttonStyle(BigButton()).keyboardShortcut(.defaultAction)
             } else {
                 let waiting = (step == .microphone && !setup.microphone) || (step == .accessibility && !setup.accessibility) || (step == .attempt && spoken.isEmpty)
                 if waiting {
@@ -136,9 +134,10 @@ struct Welcome: View {
 
     /// Carries on by itself shortly after a permission is switched on.
     private func moveOn(from waiting: Step) {
-        guard step == waiting, waiting == .accessibility, setup.accessibility else { return }
+        guard step == waiting, waiting == .accessibility ? setup.accessibility : setup.microphone else { return }
         Task {
-            try? await Task.sleep(for: .milliseconds(1100))
+            // Long enough to see the microphone working.
+            try? await Task.sleep(for: .milliseconds(waiting == .microphone ? 3500 : 1100))
             if step == waiting { go(1) }
         }
     }

@@ -334,10 +334,11 @@ struct ConfinementTests {
 
 @MainActor struct DockTests {
     @Test func stretchesPastTheEndsButNeverFar() {
+        let last = Double(Page.allCases.count - 1)
         #expect(Dock.stretch(1.4) == 1.4)
         #expect(Dock.stretch(0) == 0 && Dock.stretch(4) == 4)
         #expect(Dock.stretch(-0.5) < 0 && Dock.stretch(-50) > -0.3)
-        #expect(Dock.stretch(4.5) > 4 && Dock.stretch(50) < 4.3)
+        #expect(Dock.stretch(last + 0.5) > last && Dock.stretch(50) < last + 0.3)
     }
 }
 
@@ -585,5 +586,17 @@ struct WakeTests {
         #expect(Room(size: CGSize(width: 860, height: 640)).scale == 1)
         #expect(Room(size: CGSize(width: 1728, height: 1080)).scale > 1.2)
         #expect(Room(size: CGSize(width: 5000, height: 4000)).scale == 1.8)
+    }
+}
+
+@Suite struct SetupGuideTests {
+    let area = CGRect(x: 0, y: 0, width: 1500, height: 900), size = CGSize(width: 470, height: 132)
+
+    @Test func sitsUnderSystemSettingsAndStaysOnScreen() {
+        #expect(SetupGuide.spot(size: size, settings: CGRect(x: 400, y: 300, width: 700, height: 560), area: area) == CGPoint(x: 515, y: 158))
+        for settings in [CGRect(x: -300, y: -200, width: 700, height: 900), CGRect(x: 1400, y: 20, width: 700, height: 800), nil] {
+            let spot = SetupGuide.spot(size: size, settings: settings, area: area)
+            #expect(area.contains(CGRect(origin: spot, size: size)))
+        }
     }
 }

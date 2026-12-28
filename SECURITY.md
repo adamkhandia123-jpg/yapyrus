@@ -13,7 +13,7 @@ Accessibility is a powerful permission. macOS doesn't offer a smaller one that w
 
 Calendar and reminders are only asked for if you add them to your spoken update.
 
-It opens when you log in only if you switch that on in Settings.
+The last page of the welcome offers to open it when you log in. You can turn that off there or in Settings.
 
 ## What macOS stops it doing
 

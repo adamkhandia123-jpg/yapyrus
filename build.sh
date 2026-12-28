@@ -58,10 +58,17 @@ if [ "${1:-}" = --download ]; then
     cp -Rc "$HOME/Library/Application Support/Yapyrus/parakeet-v2" "$APP/Contents/Resources/"
     sign -
     rm -rf .build/disk .build/Yapyrus.dmg && mkdir .build/disk
-    mv "$APP" .build/disk/ && ln -s /Applications .build/disk/Applications
+    mv "$APP" .build/disk/
+    # dmgbuild adds the picture with instructions. Without it, you get a plain window.
+    if command -v dmgbuild >/dev/null; then
+        make() { dmgbuild -s Resources/disk.py -D app=.build/disk/Yapyrus.app Yapyrus .build/Yapyrus.dmg >/dev/null; }
+    else
+        ln -s /Applications .build/disk/Applications
+        make() { hdiutil create -quiet -ov -volname Yapyrus -srcfolder .build/disk -format UDZO .build/Yapyrus.dmg; }
+    fi
     # macOS is sometimes still busy with the folder, so this may take a few goes.
     for try in 1 2 3 4 5; do
-        hdiutil create -quiet -ov -volname Yapyrus -srcfolder .build/disk -format UDZO .build/Yapyrus.dmg && break
+        make && break
         [ "$try" -lt 5 ] || { echo "The download couldn't be made." >&2; exit 1; }
         sleep 3
     done

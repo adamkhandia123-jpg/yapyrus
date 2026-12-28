@@ -83,9 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
                 _ = await AVCaptureDevice.requestAccess(for: .audio)
             }
-            if !AXIsProcessTrusted() {
-                AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-            }
+            setup.openAccessibility()
             // Starts by itself as soon as each permission is switched on, and notices if one is switched off.
             var wasReady = false
             while true {

@@ -47,12 +47,11 @@ You need a Mac with Apple silicon and macOS 14 or later. Rewriting and answers w
 
 ### Download
 
-1. Get **Yapyrus.dmg** from the [latest release](https://github.com/adamkhandia123-jpg/yapyrus/releases/latest). It's about 460 MB because the speech model is inside.
-2. Open it and drag **Yapyrus** onto **Applications**.
-3. Open Yapyrus from Applications. macOS will say it can't check the app, because it isn't notarised by Apple (that needs a paid developer account). Click **Done**.
-4. Go to **System Settings > Privacy & Security**, scroll down, and click **Open Anyway** next to Yapyrus, then confirm. Only do this if you downloaded it from this page.
+1. [**Download Yapyrus**](https://github.com/adamkhandia123-jpg/yapyrus/releases/latest/download/Yapyrus.dmg). It's about 460 MB because the speech model is inside.
+2. Open it, and drag **Yapyrus** onto **Applications**.
+3. Open Yapyrus. macOS will say it can't check it, because it isn't notarised by Apple (that needs a paid developer account). Click **Done**, go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. Only do this if you downloaded it from this page.
 
-The welcome takes you through the rest.
+That's the fiddly part over. Yapyrus shows you the two switches it needs, points to them on screen, and you're talking.
 
 ### Or build it yourself
 
